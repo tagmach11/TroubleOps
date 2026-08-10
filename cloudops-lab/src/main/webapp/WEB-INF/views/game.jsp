@@ -73,6 +73,13 @@
                         <dt>Customer Report</dt><dd class="quote">"<c:out value="${scenario.customerReport}"/>"</dd>
                         <dt>Internal Note</dt><dd><c:out value="${scenario.description}"/></dd>
                     </dl>
+                    <div class="reasoning-panel" id="reasoning-panel" hidden>
+                        <h3 class="reasoning-title">Inference · <span id="reasoning-grade">—</span></h3>
+                        <p class="muted" id="reasoning-pattern"></p>
+                        <ul class="reasoning-steps" id="reasoning-steps"></ul>
+                        <p class="muted reasoning-timeline-label">Incident timeline</p>
+                        <ul class="reasoning-timeline" id="reasoning-timeline"></ul>
+                    </div>
                     <p class="incident-resolution-summary hidden" id="incident-resolution-summary">
                         서비스가 정상 복구되었습니다. Browser·CloudWatch·VPC 맵에서 상태를 확인하거나 다른 시나리오로 이동하세요.
                     </p>

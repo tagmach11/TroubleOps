@@ -143,5 +143,10 @@ public class GameStateService {
         public int repeatCount;
         public Set<String> investigationTags = new LinkedHashSet<>();
         public boolean performedResolution;
+        /** Simulated incident clock (minutes). */
+        public int simulationMinute;
+        public List<String> timelineFeed = new ArrayList<>();
+        public List<String> timelineEmitted = new ArrayList<>();
+        public List<String> playerHypotheses = new ArrayList<>();
     }
 }

@@ -5,6 +5,8 @@ import com.cloudops.lab.service.GameStateService;
 import com.cloudops.lab.service.MonitoringService;
 import com.cloudops.lab.service.ScenarioLogService;
 import com.cloudops.lab.service.ScenarioPresentationService;
+import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
+import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,15 +25,21 @@ public class GameStateController {
     private final ScenarioLogService scenarioLogService;
     private final ScenarioPresentationService scenarioPresentationService;
     private final GameSessionSecurityService gameSessionSecurity;
+    private final ReasoningAssessmentService reasoningAssessmentService;
+    private final IncidentTimelineService incidentTimelineService;
 
     public GameStateController(MonitoringService monitoringService,
                                ScenarioLogService scenarioLogService,
                                ScenarioPresentationService scenarioPresentationService,
-                               GameSessionSecurityService gameSessionSecurity) {
+                               GameSessionSecurityService gameSessionSecurity,
+                               ReasoningAssessmentService reasoningAssessmentService,
+                               IncidentTimelineService incidentTimelineService) {
         this.monitoringService = monitoringService;
         this.scenarioLogService = scenarioLogService;
         this.scenarioPresentationService = scenarioPresentationService;
         this.gameSessionSecurity = gameSessionSecurity;
+        this.reasoningAssessmentService = reasoningAssessmentService;
+        this.incidentTimelineService = incidentTimelineService;
     }
 
     @GetMapping("/state")
@@ -46,6 +54,8 @@ public class GameStateController {
         body.put("score", session.score);
         body.put("catalogScenarioId", session.scenarioId);
         body.put("ui", scenarioPresentationService.buildUiState(engineId, session.serverState));
+        body.put("reasoning", reasoningAssessmentService.buildSnapshot(session));
+        body.put("timeline", incidentTimelineService.snapshot(session));
         return ResponseEntity.ok(body);
     }
 }

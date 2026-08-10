@@ -7,6 +7,8 @@ import com.cloudops.lab.dto.TerminalExecuteResponse;
 import com.cloudops.lab.model.CommandResult;
 import com.cloudops.lab.model.ParsedCommand;
 import com.cloudops.lab.model.ServerState;
+import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
+import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -25,6 +27,8 @@ public class CommandService {
     private final MonitoringService monitoringService;
     private final ScenarioService scenarioService;
     private final CloudOpsSecurityProperties securityProperties;
+    private final ReasoningAssessmentService reasoningAssessmentService;
+    private final IncidentTimelineService incidentTimelineService;
 
     public CommandService(GameStateService gameStateService,
                           CommandParserService commandParserService,
@@ -33,7 +37,9 @@ public class CommandService {
                           ProgressService progressService,
                           MonitoringService monitoringService,
                           ScenarioService scenarioService,
-                          CloudOpsSecurityProperties securityProperties) {
+                          CloudOpsSecurityProperties securityProperties,
+                          ReasoningAssessmentService reasoningAssessmentService,
+                          IncidentTimelineService incidentTimelineService) {
         this.gameStateService = gameStateService;
         this.commandParserService = commandParserService;
         this.virtualCommandExecutor = virtualCommandExecutor;
@@ -42,6 +48,8 @@ public class CommandService {
         this.monitoringService = monitoringService;
         this.scenarioService = scenarioService;
         this.securityProperties = securityProperties;
+        this.reasoningAssessmentService = reasoningAssessmentService;
+        this.incidentTimelineService = incidentTimelineService;
     }
 
     /** Tests and internal callers after session is already validated. */
@@ -98,6 +106,7 @@ public class CommandService {
         }
 
         session.commandCount++;
+        incidentTimelineService.tick(session);
 
         boolean wasResolved = session.serverState.isResolved();
 
@@ -134,6 +143,10 @@ public class CommandService {
         response.setResolved(session.serverState.isResolved());
         if (newlyResolved) {
             response.setMessage("INCIDENT RESOLVED");
+            String debrief = reasoningAssessmentService.debriefOnResolve(session);
+            if (debrief != null && !debrief.isBlank()) {
+                response.setOutput((response.getOutput() != null ? response.getOutput() : "") + debrief);
+            }
         }
         response.setNewlyResolved(newlyResolved);
         return attachSession(response, session);
@@ -180,6 +193,20 @@ public class CommandService {
             }
             return CommandResult.meta(buildHelpText());
         }
+        if ("reasoning".equals(parsed.getRoot())) {
+            return CommandResult.meta(reasoningAssessmentService.formatTerminalReport(session));
+        }
+        if ("hypothesis".equals(parsed.getRoot())) {
+            String rest = parsed.joinedFrom(1).trim();
+            if (rest.toLowerCase(Locale.ROOT).startsWith("add ")) {
+                String text = rest.substring(4).trim();
+                if (!text.isEmpty()) {
+                    session.playerHypotheses.add(text);
+                    return CommandResult.meta("Hypothesis recorded: " + text);
+                }
+            }
+            return CommandResult.meta("Usage: hypothesis add <your theory in plain language>");
+        }
         if (parsed.getRoot().equals("echo")) {
             return CommandResult.meta(parsed.joinedFrom(1));
         }
@@ -225,7 +252,7 @@ public class CommandService {
                 Game:  sg, rds, dns, config, nginx, alb, iam, s3, route, docker,
                        deployment, network, db, mysql-connect-test
 
-                Meta:  help, help scenario, whoami, hostname, echo, clear (browser-side)
+                Meta:  help, help scenario, reasoning, hypothesis add …, whoami, hostname, echo, clear (browser-side)
                 """;
     }
 

@@ -1126,3 +1126,36 @@
     display: none;
   }
 }
+
+.reasoning-panel {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.reasoning-title {
+  font-size: 0.95rem;
+  margin: 0 0 0.35rem;
+}
+
+.reasoning-steps,
+.reasoning-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+}
+
+.reasoning-steps li,
+.reasoning-timeline li {
+  padding: 0.25rem 0;
+}
+
+.reasoning-steps li.done {
+  color: var(--accent-green, #037f0c);
+}
+
+.reasoning-timeline-label {
+  margin-top: 0.75rem;
+  font-size: 0.75rem;
+}

@@ -1,15 +1,13 @@
 # CloudOps Lab
 
-**Cloud Troubleshooting Simulator** — JSP + Spring Boot + JavaScript로 Linux/AWS 장애 대응을 **가상 터미널**에서 연습하는 웹 시뮬레이터입니다.
+Cloud Troubleshooting Simulator — JSP + Spring Boot + JavaScript로 Linux/AWS 장애 대응을 가상 터미널에서 연습하는 웹 시뮬레이터입니다.
 
-> 실제 Shell, AWS CLI, EC2에는 **절대 연결하지 않습니다.** 모든 명령은 Java `CommandService`가 시나리오 상태에 맞게 시뮬레이션합니다.
+> 실제 Shell, AWS CLI, EC2에는 절대 연결하지 않습니다. 모든 명령은 Java `CommandService`가 시나리오 상태에 맞게 시뮬레이션합니다.
 
 ## 요구 사항
 
-- **JDK 17**
-- **Maven 3.9+**
-
-MySQL은 **PHASE 7**부터 사용합니다. PHASE 1은 인메모리 상태만 사용합니다.
+- JDK 17- Maven 3.9+
+MySQL은 PHASE 7부터 사용합니다. PHASE 1은 인메모리 상태만 사용합니다.
 
 ## 실행 방법
 
@@ -44,7 +42,7 @@ mvn spring-boot:run
 - 하단 Linux 스타일 Terminal (히스토리 ↑↓, `clear`, Tab 자동완성 일부)
 - Browser 시뮬레이션 (timeout, 502, 500, 503, 403, DNS NXDOMAIN, slow)
 - Chart.js 기반 Monitoring 패널
-- `POST /api/terminal/execute` — PHASE 2 전 **stub** (`help`, `whoami`, `hostname`, `echo`)
+- `POST /api/terminal/execute` — PHASE 2 전 stub (`help`, `whoami`, `hostname`, `echo`)
 
 ## 설정
 
@@ -76,17 +74,17 @@ cloudops-lab/
 - `VirtualCommandExecutor` — Linux / AWS / 게임 명령 whitelist (실 Shell 미사용)
 - `ScenarioStateEngine` — 시나리오별 초기 `ServerState`, Browser 증상 동기화, 해결 판정
 - `ScoreService` — 오타·반복·위험 명령 감점, 해결 보너스
-- 시나리오 **#1** end-to-end playable (`sg allow 80` → Browser 200)
+- 시나리오 #1 end-to-end playable (`sg allow 80` → Browser 200)
 
 ## PHASE 3 (현재)
 
-- 시나리오 **01~05** 플레이 가능 (조사 명령, 해결, 로그)
-- 시나리오 **06~15** 해결 명령 엔진 구현 (최소 명령표: [docs/SCENARIO_COMMANDS.md](docs/SCENARIO_COMMANDS.md))
-- **실무형 트레이닝** (전 시나리오): 조사 강제, 위험 명령, 복합 장애 — [docs/TRAINING_MODE.md](docs/TRAINING_MODE.md)
+- 시나리오 01~05 플레이 가능 (조사 명령, 해결, 로그)
+- 시나리오 06~15 해결 명령 엔진 구현 (최소 명령표: [docs/SCENARIO_COMMANDS.md](docs/SCENARIO_COMMANDS.md))
+- 실무형 트레이닝 (전 시나리오): 조사 강제, 위험 명령, 복합 장애 — [docs/TRAINING_MODE.md](docs/TRAINING_MODE.md)
 - `GET /api/game/state` — 메트릭·차트 시리즈·로그 (세션 연동)
 - Monitoring: 차트 영역 고정, 장애/복구에 따라 수치 변경
 - 터미널 UX 개선 (Ctrl+L/C, Tab 순환, 히스토리 저장, busy 표시)
-- 게임 내 **COMMAND HELP** · 터미널 `help scenario` — 현재 시나리오 최소 명령
+- 게임 내 COMMAND HELP · 터미널 `help scenario` — 현재 시나리오 최소 명령
 
 ## 다음 단계 (PHASE 4~5)
 

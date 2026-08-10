@@ -22,6 +22,11 @@
   const incidentPulseDot = document.getElementById("incident-pulse-dot");
   const incidentSeverityBadge = document.getElementById("incident-severity-badge");
   const incidentResolutionSummary = document.getElementById("incident-resolution-summary");
+  const reasoningPanel = document.getElementById("reasoning-panel");
+  const reasoningGrade = document.getElementById("reasoning-grade");
+  const reasoningPattern = document.getElementById("reasoning-pattern");
+  const reasoningSteps = document.getElementById("reasoning-steps");
+  const reasoningTimeline = document.getElementById("reasoning-timeline");
   const incidentCustomerQuote = document.querySelector("#panel-incident .incident-dl .quote");
   const incidentIdEl = document.querySelector(".incident-id");
   let incidentResolved = false;
@@ -327,6 +332,42 @@
     return "warn";
   }
 
+  function applyReasoning(reasoning, timeline) {
+    if (!reasoningPanel || !reasoning || !reasoning.available) {
+      if (reasoningPanel) reasoningPanel.hidden = true;
+      return;
+    }
+    reasoningPanel.hidden = false;
+    if (reasoningGrade) {
+      reasoningGrade.textContent =
+        (reasoning.completenessPercent != null ? reasoning.completenessPercent + "% · " : "") +
+        (reasoning.grade || "—");
+    }
+    if (reasoningPattern) reasoningPattern.textContent = reasoning.realWorldPattern || "";
+    if (reasoningSteps && Array.isArray(reasoning.steps)) {
+      reasoningSteps.innerHTML = reasoning.steps
+        .map(function (s) {
+          const cls = s.satisfied ? "done" : "";
+          return (
+            "<li class=\"" +
+            cls +
+            "\">" +
+            (s.satisfied ? "✓ " : "○ ") +
+            escapeHtml(s.label || "") +
+            "</li>"
+          );
+        })
+        .join("");
+    }
+    if (reasoningTimeline && timeline && Array.isArray(timeline.events)) {
+      reasoningTimeline.innerHTML = timeline.events
+        .map(function (e) {
+          return "<li>" + escapeHtml(e) + "</li>";
+        })
+        .join("");
+    }
+  }
+
   function applyGameState(data) {
     if (!data) return;
     if (data.metrics) updateMetricLabels(data.metrics);
@@ -335,6 +376,7 @@
     if (data.browserStatus) setBrowserStatus(data.browserStatus);
     if (typeof data.score === "number") setScore(data.score);
     if (data.ui) applyUiState(data.ui);
+    applyReasoning(data.reasoning, data.timeline);
     if (data.monitoringSummary && monitoringSummary) {
       monitoringSummary.textContent = data.monitoringSummary;
     }
