@@ -18,6 +18,7 @@ class ReasoningAssessmentServiceTest {
         GameStateService.SessionState session = new GameStateService.SessionState();
         session.scenarioId = 15;
         session.engineId = 10;
+        session.serverState = new com.cloudops.lab.model.ServerState();
         session.investigationTags.add("health");
         session.investigationTags.add("alb");
 
@@ -35,10 +36,32 @@ class ReasoningAssessmentServiceTest {
         GameStateService.SessionState session = new GameStateService.SessionState();
         session.scenarioId = 15;
         session.engineId = 10;
+        session.serverState = new com.cloudops.lab.model.ServerState();
         session.investigationTags.addAll(Set.of("health", "alb", "nginx-conf"));
 
         var snap = svc.buildSnapshot(session);
         assertEquals(100, snap.get("completenessPercent"));
         assertEquals("A", snap.get("grade"));
+    }
+
+    @Test
+    void realWorldPatternHiddenUntilHintL2() {
+        ScenarioReasoningLibrary library = new ScenarioReasoningLibrary();
+        ReasoningAssessmentService svc = new ReasoningAssessmentService(library);
+
+        GameStateService.SessionState session = new GameStateService.SessionState();
+        session.scenarioId = 15;
+        session.engineId = 10;
+        session.serverState = new com.cloudops.lab.model.ServerState();
+        session.hintsUsed = 1;
+
+        var snap = svc.buildSnapshot(session);
+        assertEquals(false, snap.get("realWorldPatternRevealed"));
+        assertTrue(!snap.containsKey("realWorldPattern"));
+
+        session.hintsUsed = 2;
+        snap = svc.buildSnapshot(session);
+        assertEquals(true, snap.get("realWorldPatternRevealed"));
+        assertTrue(snap.containsKey("realWorldPattern"));
     }
 }

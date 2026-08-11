@@ -46,6 +46,8 @@ Perfect here means:
 
 Live cloud labs (optional future SKU) attach outside this core so security and cost stay bounded.
 
+Roadmap to ~90% production fidelity (CloudWatch, logs, alarms, CLI): [FIDELITY_ROADMAP.md](./FIDELITY_ROADMAP.md).
+
 ## Code map
 
 | Component | Package |

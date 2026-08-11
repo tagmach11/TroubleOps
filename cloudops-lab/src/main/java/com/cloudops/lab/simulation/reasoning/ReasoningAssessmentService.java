@@ -45,8 +45,13 @@ public class ReasoningAssessmentService {
         }
         int total = blueprint.steps().size();
         int percent = total == 0 ? 100 : (satisfied * 100 / total);
+        boolean patternRevealed = session.hintsUsed >= 2
+                || (session.serverState != null && session.serverState.isResolved());
         out.put("available", true);
-        out.put("realWorldPattern", blueprint.realWorldPattern());
+        if (patternRevealed) {
+            out.put("realWorldPattern", blueprint.realWorldPattern());
+        }
+        out.put("realWorldPatternRevealed", patternRevealed);
         out.put("steps", steps);
         out.put("completenessPercent", percent);
         out.put("grade", grade(percent));

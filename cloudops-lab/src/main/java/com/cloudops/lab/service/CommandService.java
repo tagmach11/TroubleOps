@@ -7,6 +7,7 @@ import com.cloudops.lab.dto.TerminalExecuteResponse;
 import com.cloudops.lab.model.CommandResult;
 import com.cloudops.lab.model.ParsedCommand;
 import com.cloudops.lab.model.ServerState;
+import com.cloudops.lab.simulation.observability.CloudWatchLogsService;
 import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
 import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class CommandService {
     private final CloudOpsSecurityProperties securityProperties;
     private final ReasoningAssessmentService reasoningAssessmentService;
     private final IncidentTimelineService incidentTimelineService;
+    private final CloudWatchLogsService cloudWatchLogsService;
 
     public CommandService(GameStateService gameStateService,
                           CommandParserService commandParserService,
@@ -39,7 +41,8 @@ public class CommandService {
                           ScenarioService scenarioService,
                           CloudOpsSecurityProperties securityProperties,
                           ReasoningAssessmentService reasoningAssessmentService,
-                          IncidentTimelineService incidentTimelineService) {
+                          IncidentTimelineService incidentTimelineService,
+                          CloudWatchLogsService cloudWatchLogsService) {
         this.gameStateService = gameStateService;
         this.commandParserService = commandParserService;
         this.virtualCommandExecutor = virtualCommandExecutor;
@@ -50,6 +53,7 @@ public class CommandService {
         this.securityProperties = securityProperties;
         this.reasoningAssessmentService = reasoningAssessmentService;
         this.incidentTimelineService = incidentTimelineService;
+        this.cloudWatchLogsService = cloudWatchLogsService;
     }
 
     /** Tests and internal callers after session is already validated. */
@@ -119,12 +123,16 @@ public class CommandService {
             scoreDelta += scoreService.penalizeDangerous(session);
         } else {
             scoreService.recordInvestigation(session, result);
+            if ("logs filter-log-events".equals(parsed.awsServiceOperationKey())) {
+                scoreService.recordTag(session, "app-log");
+            }
         }
 
         boolean stateChanged = result.isStateChanged();
         if (stateChanged) {
             gameStateService.afterStateChange(session);
             if (session.serverState.isResolved() && !wasResolved) {
+                session.resolvedAtSimulationMinute = session.simulationMinute;
                 String title = scenarioService.findById(session.scenarioId)
                         .map(Scenario::getTitle)
                         .orElse("Incident #" + session.scenarioId);
@@ -134,6 +142,8 @@ public class CommandService {
         }
 
         boolean newlyResolved = session.serverState.isResolved() && !wasResolved;
+
+        cloudWatchLogsService.onAfterCommand(session, parsed, result);
 
         TerminalExecuteResponse response = new TerminalExecuteResponse();
         response.setSuccess(true);
@@ -247,7 +257,9 @@ public class CommandService {
                 Linux: ping, curl, ps, top, df, du, ss, netstat→ss, ip route→network
                        systemctl, tail, cat, ls, printenv, nslookup, dig, nc, truncate
 
-                AWS:   aws ec2|rds|elbv2|iam|s3|sts (virtual JSON output)
+                AWS:   aws ec2|rds|elbv2|iam|s3|sts|cloudwatch|logs (virtual JSON — CLI v2 shape)
+                       cloudwatch: describe-alarms, get-metric-data, list-metrics
+                       logs: describe-log-groups, filter-log-events, start-query, get-query-results
 
                 Game:  sg, rds, dns, config, nginx, alb, iam, s3, route, docker,
                        deployment, network, db, mysql-connect-test

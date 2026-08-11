@@ -43,13 +43,20 @@ public class ScoreService {
 
     public void recordInvestigation(GameStateService.SessionState session, CommandResult result) {
         if (result.getInvestigationTag() != null && !result.getInvestigationTag().isBlank()) {
-            if (session.investigationTags == null) {
-                session.investigationTags = new LinkedHashSet<>();
-            }
-            session.investigationTags.add(result.getInvestigationTag());
+            recordTag(session, result.getInvestigationTag());
         }
         if (result.getKind() == CommandResult.CommandKind.RESOLUTION) {
             session.performedResolution = true;
         }
+    }
+
+    public void recordTag(GameStateService.SessionState session, String tag) {
+        if (tag == null || tag.isBlank()) {
+            return;
+        }
+        if (session.investigationTags == null) {
+            session.investigationTags = new LinkedHashSet<>();
+        }
+        session.investigationTags.add(tag);
     }
 }

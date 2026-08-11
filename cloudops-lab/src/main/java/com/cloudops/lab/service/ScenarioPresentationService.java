@@ -1,9 +1,13 @@
 package com.cloudops.lab.service;
 
 import com.cloudops.lab.model.ServerState;
+import com.cloudops.lab.service.GameStateService.SessionState;
+import com.cloudops.lab.simulation.observability.CloudWatchAlarmService;
+import com.cloudops.lab.simulation.observability.DashboardDefinitionRegistry;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -12,16 +16,99 @@ import java.util.Map;
 @Service
 public class ScenarioPresentationService {
 
-    public Map<String, Object> buildUiState(int scenarioId, ServerState state) {
+    private final CloudWatchAlarmService cloudWatchAlarmService;
+
+    public ScenarioPresentationService(CloudWatchAlarmService cloudWatchAlarmService) {
+        this.cloudWatchAlarmService = cloudWatchAlarmService;
+    }
+
+    public Map<String, Object> buildUiState(SessionState session) {
+        return buildUiState(session, cloudWatchAlarmService.buildAlarmSnapshot(session));
+    }
+
+    public Map<String, Object> buildUiState(SessionState session, Map<String, Object> alarmSnap) {
+        return buildUiState(session, alarmSnap, null);
+    }
+
+    public Map<String, Object> buildUiState(SessionState session,
+                                            Map<String, Object> alarmSnap,
+                                            Map<String, Object> metrics) {
+        int scenarioId = session.engineId;
+        ServerState state = session.serverState;
         Map<String, Object> ui = new LinkedHashMap<>();
         ui.put("layers", computeLayers(scenarioId, state));
         ui.put("aws", computeAwsTiles(scenarioId, state));
-        ui.put("cloudWatchAlarm", cloudWatchSummary(scenarioId, state));
+        ui.put("cloudWatchAlarm", alarmSnap.get("cloudWatchAlarm"));
+        ui.put("alarms", alarmSnap.get("alarms"));
+        ui.put("alarmHistory", alarmSnap.get("alarmHistory"));
         ui.put("browserUrl", browserUrl(scenarioId, state));
+        ui.put("dashboardWidgets", dashboardWidgetStates(session, alarmSnap, metrics));
         if (state.isResolved()) {
             ui.put("rootCauseLayer", rootCauseLayer(scenarioId));
         }
         return ui;
+    }
+
+    private List<Map<String, Object>> dashboardWidgetStates(SessionState session,
+                                                             Map<String, Object> alarmSnap,
+                                                             Map<String, Object> metrics) {
+        DashboardDefinitionRegistry.DashboardDefinition def =
+                DashboardDefinitionRegistry.forEngine(session.engineId);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> alarms = (List<Map<String, Object>>) alarmSnap.getOrDefault("alarms", List.of());
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        for (DashboardDefinitionRegistry.DashboardWidget w : def.widgets()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", w.id());
+            row.put("type", w.type());
+            row.put("title", w.title());
+            if ("alarm".equals(w.type())) {
+                alarms.stream()
+                        .filter(a -> w.alarmName().equals(a.get("alarmName")))
+                        .findFirst()
+                        .ifPresent(a -> {
+                            row.put("state", a.get("state"));
+                            row.put("awsTileSync", tileForAlarmState((String) a.get("state")));
+                        });
+            } else if ("metric".equals(w.type()) && metrics != null) {
+                row.put("currentValue", metrics.get(w.internalKey()));
+                row.put("awsTileSync", syncTileForMetric(w.internalKey(), session.engineId));
+            } else if ("logs".equals(w.type())) {
+                row.put("logGroup", w.logGroup());
+                row.put("logsPreset", w.logsPreset());
+            }
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static String tileForAlarmState(String state) {
+        if ("ALARM".equals(state)) {
+            return "In alarm";
+        }
+        if ("INSUFFICIENT_DATA".equals(state)) {
+            return "Pending";
+        }
+        return "OK";
+    }
+
+    private static String syncTileForMetric(String key, int engineId) {
+        return switch (key) {
+            case "cpu", "disk" -> "ec2";
+            case "dbConnections", "rdsCpu", "freeStorageSpace" -> "rds";
+            case "http5xx", "responseTimeMs", "requestCount", "unhealthyHostCount", "healthyHostCount" -> "elb";
+            case "natBytesOut", "natErrorPortAllocation" -> "ec2";
+            default -> "cloudwatch";
+        };
+    }
+
+    /** @deprecated use {@link #buildUiState(SessionState)} */
+    @Deprecated
+    public Map<String, Object> buildUiState(int scenarioId, ServerState state) {
+        SessionState stub = new SessionState();
+        stub.engineId = scenarioId;
+        stub.serverState = state;
+        return buildUiState(stub);
     }
 
     private String browserUrl(int scenarioId, ServerState state) {
@@ -29,29 +116,6 @@ public class ScenarioPresentationService {
             return "https://cloudops.local/";
         }
         return "https://cloudops.local/";
-    }
-
-    private String cloudWatchSummary(int scenarioId, ServerState state) {
-        if (state.isResolved()) {
-            return "OK — All alarms cleared";
-        }
-        return switch (scenarioId) {
-            case 1 -> "ALARM — TargetConnectionErrorCount (ELB → EC2:80)";
-            case 2 -> "ALARM — HTTPCode_ELB_502_Count";
-            case 3 -> "ALARM — StatusCheckFailed + DiskUtilization 100%";
-            case 4 -> "ALARM — CPUUtilization > 90%";
-            case 5 -> "ALARM — ApplicationErrorRate elevated (upstream API)";
-            case 6 -> "ALARM — DatabaseConnectionErrors";
-            case 7 -> "ALARM — Application 5xx after deploy";
-            case 8 -> "ALARM — Route53 health check failed";
-            case 9 -> "ALARM — HTTPCode_ELB_502_Count";
-            case 10 -> "ALARM — UnHealthyHostCount";
-            case 11, 12 -> "ALARM — S3 access errors";
-            case 13 -> "ALARM — NAT Gateway PacketsDropCount";
-            case 14 -> "ALARM — TargetConnectionErrorCount";
-            case 15 -> "ALARM — CPU high + DBConnectionPool exhausted";
-            default -> "ALARM — Service degradation detected";
-        };
     }
 
     private Map<String, String> computeAwsTiles(int scenarioId, ServerState state) {

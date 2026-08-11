@@ -1,5 +1,6 @@
 package com.cloudops.lab.simulation.timeline;
 
+import com.cloudops.lab.simulation.observability.CatalogObservabilityOverlay;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -36,6 +37,10 @@ public class ScenarioTimelineLibrary {
 
     public List<TimelineEventDef> forEngine(int engineId) {
         return byEngine.getOrDefault(engineId, defaultOps(engineId));
+    }
+
+    public List<TimelineEventDef> forCatalog(int catalogId, int engineId) {
+        return CatalogObservabilityOverlay.mergeTimeline(catalogId, engineId, forEngine(engineId));
     }
 
     private static List<TimelineEventDef> defaultOps(int engineId) {

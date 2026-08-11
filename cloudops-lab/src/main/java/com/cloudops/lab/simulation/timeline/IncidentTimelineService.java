@@ -26,7 +26,7 @@ public class IncidentTimelineService {
             session.timelineFeed = new ArrayList<>();
         }
         session.simulationMinute += 1;
-        List<TimelineEventDef> defs = library.forEngine(session.engineId);
+        List<TimelineEventDef> defs = library.forCatalog(session.scenarioId, session.engineId);
         for (TimelineEventDef def : defs) {
             if (def.atMinute() > session.simulationMinute) {
                 continue;

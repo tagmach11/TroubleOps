@@ -66,12 +66,18 @@
                         <span class="badge badge-high" id="incident-severity-badge"><c:out value="${scenario.severity}"/></span>
                         <span class="badge badge-resolved hidden" id="incident-resolved-badge">RESOLVED</span>
                     </div>
+                    <div class="incident-pager-banner" id="incident-pager-banner">
+                        <span class="pager-icon" aria-hidden="true">⏰</span>
+                        <span id="incident-alarm-summary">Checking alarms…</span>
+                        <button type="button" class="incident-cw-jump" id="incident-cloudwatch-jump">View in CloudWatch</button>
+                    </div>
                     <dl class="incident-dl">
                         <dt>Scenario</dt><dd><c:out value="${scenario.title}"/></dd>
                         <dt>Started</dt><dd id="incident-started-at">3 minutes ago</dd>
                         <dt>Status</dt><dd id="incident-panel-status"><span class="incident-status-open">Investigating</span></dd>
                         <dt>Customer Report</dt><dd class="quote">"<c:out value="${scenario.customerReport}"/>"</dd>
-                        <dt>Internal Note</dt><dd><c:out value="${scenario.description}"/></dd>
+                        <dt class="spoiler-hidden" id="internal-note-label">Internal Note</dt>
+                        <dd class="spoiler-hidden" id="internal-note"><c:out value="${scenario.description}"/></dd>
                     </dl>
                     <div class="reasoning-panel" id="reasoning-panel" hidden>
                         <h3 class="reasoning-title">Inference · <span id="reasoning-grade">—</span></h3>
@@ -83,6 +89,15 @@
                     <p class="incident-resolution-summary hidden" id="incident-resolution-summary">
                         서비스가 정상 복구되었습니다. Browser·CloudWatch·VPC 맵에서 상태를 확인하거나 다른 시나리오로 이동하세요.
                     </p>
+                    <div class="debrief-panel hidden" id="debrief-panel">
+                        <h3 class="debrief-title">Debrief</h3>
+                        <p class="debrief-grade" id="debrief-grade"></p>
+                        <p class="muted debrief-pattern" id="debrief-pattern"></p>
+                        <h4 class="debrief-subtitle">Alarm timeline</h4>
+                        <ul class="debrief-alarm-history" id="debrief-alarm-history"></ul>
+                        <h4 class="debrief-subtitle">Logs Insights queries</h4>
+                        <ul class="debrief-insights" id="debrief-insights"></ul>
+                    </div>
                 </div>
             </div>
 
@@ -230,9 +245,74 @@
             </div>
 
             <div class="panel" id="panel-monitoring">
+                <div class="cw-toolbar glass-panel">
+                    <label class="cw-control">Range
+                        <select id="cw-range">
+                            <option value="15" selected>15 minutes</option>
+                            <option value="60">1 hour</option>
+                            <option value="180">3 hours</option>
+                        </select>
+                    </label>
+                    <label class="cw-control">Period
+                        <select id="cw-period">
+                            <option value="1" selected>1 minute</option>
+                            <option value="5">5 minutes</option>
+                        </select>
+                    </label>
+                    <label class="cw-control">Statistic
+                        <select id="cw-statistic">
+                            <option value="Average" selected>Average</option>
+                            <option value="Sum">Sum</option>
+                            <option value="Maximum">Maximum</option>
+                        </select>
+                    </label>
+                    <label class="cw-control cw-metric-picker">Metric
+                        <select id="cw-metric-select">
+                            <option value="">Dashboard (6 charts)</option>
+                        </select>
+                    </label>
+                    <span class="cw-clock muted" id="cw-sim-clock">— UTC</span>
+                </div>
                 <p class="monitoring-summary" id="monitoring-summary"></p>
+                <div id="cw-alarm-banner" class="cw-alarm-banner">Loading CloudWatch…</div>
+                <div class="glass-panel cw-alarms-panel">
+                    <h3 class="cw-alarms-title">Alarms</h3>
+                    <div class="cw-alarms-table-wrap">
+                        <table class="cw-alarms-table" id="cw-alarms-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>State</th>
+                                    <th>Metric</th>
+                                    <th>Threshold</th>
+                                    <th>Updated</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cw-alarms-body">
+                                <tr><td colspan="5" class="muted">Loading alarms…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <details class="cw-alarm-history" id="cw-alarm-history">
+                        <summary>State history</summary>
+                        <ul id="cw-alarm-history-list"></ul>
+                    </details>
+                </div>
+                <div class="cw-monitor-subnav glass-panel">
+                    <button type="button" class="cw-monitor-subtab active" data-cw-mode="dashboards">Dashboards</button>
+                    <button type="button" class="cw-monitor-subtab" data-cw-mode="metrics">Metrics</button>
+                </div>
+                <div id="cw-dashboard-view" class="cw-dashboard-view">
+                    <div class="cw-dashboard-header">
+                        <h3 class="cw-dashboard-heading" id="cw-dashboard-name">Operations</h3>
+                        <p class="cw-dashboard-desc muted" id="cw-dashboard-desc"></p>
+                    </div>
+                    <div class="cw-dashboard-grid" id="cw-dashboard-grid">
+                        <p class="muted">Loading dashboard…</p>
+                    </div>
+                </div>
+                <div id="cw-metrics-view" class="cw-metrics-view" hidden>
                 <div class="monitor-grid">
-                    <div id="cw-alarm-banner" class="cw-alarm-banner">Loading CloudWatch…</div>
                     <div class="glass-panel chart-card">
                         <h3>CPU Utilization <span class="metric-val" id="metric-cpu">—</span></h3>
                         <div class="chart-wrap"><canvas id="chart-cpu"></canvas></div>
@@ -245,9 +325,9 @@
                         <h3>Disk Usage <span class="metric-val" id="metric-disk">—</span></h3>
                         <div class="chart-wrap"><canvas id="chart-disk"></canvas></div>
                     </div>
-                    <div class="glass-panel chart-card">
+                    <div class="glass-panel chart-card wide">
                         <h3>HTTP / ELB errors <span class="metric-val" id="metric-http">—</span></h3>
-                        <div class="chart-wrap"><canvas id="chart-http"></canvas></div>
+                        <div class="chart-wrap chart-wrap-wide"><canvas id="chart-http"></canvas></div>
                     </div>
                     <div class="glass-panel chart-card wide">
                         <h3>Response Time (ms) <span class="metric-val" id="metric-latency">—</span></h3>
@@ -258,15 +338,77 @@
                         <div class="chart-wrap chart-wrap-wide"><canvas id="chart-db"></canvas></div>
                     </div>
                 </div>
+                </div>
             </div>
 
             <div class="panel" id="panel-logs">
-                <div class="glass-panel log-viewer">
-                    <div class="log-toolbar">
-                        <span>Application Logs · /var/log/app.log</span>
+                <div class="glass-panel cw-logs-shell">
+                    <div class="cw-logs-toolbar">
+                        <span class="cw-logs-title">CloudWatch Logs</span>
+                        <div class="cw-logs-subnav">
+                            <button type="button" class="cw-logs-subtab active" data-logs-mode="streams">Log streams</button>
+                            <button type="button" class="cw-logs-subtab" data-logs-mode="insights">Insights</button>
+                        </div>
+                        <input type="text" id="cw-log-filter" class="cw-log-filter" placeholder="Filter pattern (e.g. ERROR)" />
+                        <label class="cw-log-live-label cw-streams-only">
+                            <input type="checkbox" id="cw-log-live" /> Live tail
+                        </label>
                         <button type="button" class="btn btn-sm btn-ghost" id="log-refresh">Refresh</button>
                     </div>
-                    <pre class="log-content" id="log-content"></pre>
+                    <div class="cw-logs-layout cw-streams-view">
+                        <aside class="cw-log-groups-panel">
+                            <h4>Log groups</h4>
+                            <ul id="cw-log-groups" class="cw-log-groups"></ul>
+                        </aside>
+                        <div class="cw-log-events-panel">
+                            <div class="cw-log-stream-bar">
+                                <label>Stream
+                                    <select id="cw-log-stream"></select>
+                                </label>
+                            </div>
+                            <div class="cw-log-table-wrap">
+                                <table class="cw-log-events-table" id="cw-log-events-table">
+                                    <thead>
+                                        <tr><th>Time (UTC)</th><th>Message</th></tr>
+                                    </thead>
+                                    <tbody id="cw-log-events-body">
+                                        <tr><td colspan="2" class="muted">Select a log group…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="cw-insights-view" hidden>
+                        <div class="cw-insights-toolbar">
+                            <label>Log group
+                                <select id="cw-insights-group"></select>
+                            </label>
+                            <div class="cw-insights-presets">
+                                <button type="button" class="btn btn-sm btn-ghost" data-insights-preset="errors">Errors last 15m</button>
+                                <button type="button" class="btn btn-sm btn-ghost" data-insights-preset="5xx">5xx by message</button>
+                                <button type="button" class="btn btn-sm btn-ghost" data-insights-preset="pool">Pool timeouts</button>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-primary" id="cw-insights-run">Run query</button>
+                        </div>
+                        <textarea id="cw-insights-query" class="cw-insights-query" rows="4">fields @timestamp, @message
+| filter @message like /ERROR/
+| sort @timestamp desc
+| limit 20</textarea>
+                        <div class="cw-insights-stats muted" id="cw-insights-stats"></div>
+                        <div class="cw-insights-results-wrap">
+                            <table class="cw-insights-table" id="cw-insights-table">
+                                <thead id="cw-insights-head">
+                                    <tr><th>Field</th><th>Value</th></tr>
+                                </thead>
+                                <tbody id="cw-insights-body">
+                                    <tr><td colspan="2" class="muted">Run a query to see results</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="cw-insights-chart-wrap" hidden>
+                            <canvas id="cw-insights-chart"></canvas>
+                        </div>
+                    </div>
                 </div>
             </div>
 

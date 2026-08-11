@@ -3,12 +3,14 @@ package com.cloudops.lab.service;
 import com.cloudops.lab.config.CloudOpsSecurityProperties;
 import com.cloudops.lab.model.ServerState;
 import com.cloudops.lab.scenario.ScenarioCatalog;
+import com.cloudops.lab.simulation.observability.InsightsQueryJob;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -148,5 +150,18 @@ public class GameStateService {
         public List<String> timelineFeed = new ArrayList<>();
         public List<String> timelineEmitted = new ArrayList<>();
         public List<String> playerHypotheses = new ArrayList<>();
+        /** Simulation minute when incident was resolved (-1 = not yet). */
+        public int resolvedAtSimulationMinute = -1;
+        /** Last evaluated alarm state per alarm name (transition detection). */
+        public Map<String, String> lastAlarmStates = new LinkedHashMap<>();
+        /** Ring buffer of alarm state transitions (max 20). */
+        public List<Map<String, Object>> alarmHistory = new ArrayList<>();
+        /** CloudWatch Logs store: group → stream → events. */
+        public boolean logsInitialized;
+        public Map<String, Map<String, List<com.cloudops.lab.simulation.observability.LogEventRecord>>> logStore =
+                new LinkedHashMap<>();
+        public long nextLogEventId = 1;
+        /** CloudWatch Logs Insights async jobs by queryId. */
+        public Map<String, InsightsQueryJob> insightQueries = new LinkedHashMap<>();
     }
 }

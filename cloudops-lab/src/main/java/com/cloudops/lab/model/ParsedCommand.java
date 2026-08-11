@@ -83,6 +83,18 @@ public class ParsedCommand {
         return String.join(" ", awsTail()).toLowerCase(Locale.ROOT);
     }
 
+    /** Service + operation only, e.g. {@code cloudwatch get-metric-data}. */
+    public String awsServiceOperationKey() {
+        List<String> tail = awsTail();
+        if (tail.isEmpty()) {
+            return "";
+        }
+        if (tail.size() == 1) {
+            return tail.get(0).toLowerCase(Locale.ROOT);
+        }
+        return (tail.get(0) + " " + tail.get(1)).toLowerCase(Locale.ROOT);
+    }
+
     public String canonicalKey() {
         if ("aws".equals(root)) {
             return "aws " + awsPathKey();

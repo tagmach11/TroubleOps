@@ -5,9 +5,14 @@ import com.cloudops.lab.model.ParsedCommand;
 import com.cloudops.lab.model.ServerState;
 import com.cloudops.lab.training.DangerousCommandService;
 import com.cloudops.lab.training.InvestigationGateService;
+import com.cloudops.lab.simulation.observability.CloudWatchLogsService;
+import com.cloudops.lab.simulation.observability.AwsObservabilityCliService;
+import com.cloudops.lab.simulation.observability.LogsInsightsService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -29,13 +34,22 @@ public class VirtualCommandExecutor {
     private final ScenarioStateEngine scenarioStateEngine;
     private final InvestigationGateService investigationGateService;
     private final DangerousCommandService dangerousCommandService;
+    private final CloudWatchLogsService cloudWatchLogsService;
+    private final LogsInsightsService logsInsightsService;
+    private final AwsObservabilityCliService awsObservabilityCliService;
 
     public VirtualCommandExecutor(ScenarioStateEngine scenarioStateEngine,
                                     InvestigationGateService investigationGateService,
-                                    DangerousCommandService dangerousCommandService) {
+                                    DangerousCommandService dangerousCommandService,
+                                    CloudWatchLogsService cloudWatchLogsService,
+                                    LogsInsightsService logsInsightsService,
+                                    AwsObservabilityCliService awsObservabilityCliService) {
         this.scenarioStateEngine = scenarioStateEngine;
         this.investigationGateService = investigationGateService;
         this.dangerousCommandService = dangerousCommandService;
+        this.cloudWatchLogsService = cloudWatchLogsService;
+        this.logsInsightsService = logsInsightsService;
+        this.awsObservabilityCliService = awsObservabilityCliService;
     }
 
     public boolean isWhitelisted(ParsedCommand cmd) {
@@ -73,7 +87,7 @@ public class VirtualCommandExecutor {
             case "du" -> du(cmd, st);
             case "ss" -> ss(st);
             case "systemctl" -> systemctl(cmd, st, engineId, session);
-            case "tail", "cat" -> readLog(cmd, st, engineId);
+            case "tail", "cat" -> readLog(cmd, st, session);
             case "ls" -> ls(cmd, st);
             case "grep" -> CommandResult.output("(grep simulated) use tail/cat on log files");
             case "printenv" -> printenv(st);
@@ -81,7 +95,7 @@ public class VirtualCommandExecutor {
             case "nc" -> netcat(cmd, st, engineId);
             case "traceroute" -> tagged("network",
                     "traceroute to external-api (simulated)\n 1  10.0.1.1  0.4 ms\n 2  * * *");
-            case "aws" -> aws(cmd, st, engineId);
+            case "aws" -> aws(cmd, st, engineId, session);
             case "sg" -> sg(cmd, st, session);
             case "rds" -> rds(cmd, st, session);
             case "dns" -> dnsGame(cmd, st, session);
@@ -282,22 +296,35 @@ public class VirtualCommandExecutor {
         return CommandResult.output("Unknown unit");
     }
 
-    private CommandResult readLog(ParsedCommand cmd, ServerState st, int engineId) {
+    private CommandResult readLog(ParsedCommand cmd, ServerState st, GameStateService.SessionState session) {
         String path = cmd.tail().stream()
                 .filter(t -> t.startsWith("/") || t.endsWith(".log") || t.endsWith(".conf"))
                 .findFirst()
-                .orElse("/var/log/app.log");
-        if (path.contains("nginx") && path.contains("error")) {
-            return tagged("nginx-log", "2026/08/07 14:03:05 [error] upstream connect failed, upstream: \"http://127.0.0.1:"
-                    + st.getNginxUpstreamPort() + "/\"");
-        }
-        if (path.contains("nginx") || path.contains("app.conf")) {
-            return tagged("nginx-conf", "proxy_pass http://127.0.0.1:" + st.getNginxUpstreamPort() + ";");
-        }
-        if (path.contains("application.properties") || path.contains("/opt/app/")) {
+                .orElse("/var/log/application.log");
+        if ((path.contains("nginx") && path.contains("app.conf")) || path.contains("application.properties")
+                || path.contains("/opt/app/")) {
+            if (path.contains("app.conf")) {
+                return tagged("nginx-conf", "proxy_pass http://127.0.0.1:" + st.getNginxUpstreamPort() + ";");
+            }
             return tagged("config", "API_BASE_URL=" + st.getApiBaseUrl() + "\nmanagement.endpoints.web.exposure.include=health");
         }
-        return tagged("app-log", appLogSnippet(engineId, st));
+        int lines = 20;
+        for (String token : cmd.getTokens()) {
+            if ("-n".equals(token)) {
+                continue;
+            }
+            try {
+                int n = Integer.parseInt(token);
+                if (n > 0) {
+                    lines = n;
+                }
+            } catch (NumberFormatException ignored) {
+                // not a line count
+            }
+        }
+        String tag = path.contains("nginx") && path.contains("error") ? "nginx-log" : "app-log";
+        String output = cloudWatchLogsService.tailForPath(session, path, lines);
+        return tagged(tag, output);
     }
 
     private CommandResult ls(ParsedCommand cmd, ServerState st) {
@@ -308,20 +335,6 @@ public class VirtualCommandExecutor {
                     + (gb > 0 ? gb + "G" : "120M") + " application.log\n-rw-r--r-- 1 root root 2.1M nginx/access.log");
         }
         return CommandResult.output("bin  etc  home  opt  tmp  var");
-    }
-
-    private String appLogSnippet(int engineId, ServerState st) {
-        return switch (engineId) {
-            case 2 -> "2026-08-07 14:03:06 ERROR Application process terminated unexpectedly.";
-            case 3 -> "2026-08-07 14:03:06 ERROR Write failed: No space left on device";
-            case 5 -> "2026-08-07 14:03:06 ERROR API connection failed: https://api.staging.local/orders";
-            case 6 -> "2026-08-07 14:03:11 ERROR Connection timed out to database:3306";
-            case 7 -> "2026-08-07 14:03:11 ERROR Access denied for user 'appuser'@'10.0.1.50'";
-            case 11 -> "2026-08-07 14:03:11 ERROR S3 GetObject: AccessDenied";
-            case 13 -> "2026-08-07 14:03:11 ERROR Package install failed: network unreachable";
-            case 15 -> "2026-08-07 14:03:11 ERROR Connection pool exhausted\nTimeout waiting for database connection";
-            default -> "2026-08-07 14:03:11 ERROR Request processing failed";
-        };
     }
 
     private CommandResult printenv(ServerState st) {
@@ -350,8 +363,8 @@ public class VirtualCommandExecutor {
         return CommandResult.output("nc: simulated check for " + args);
     }
 
-    private CommandResult aws(ParsedCommand cmd, ServerState st, int engineId) {
-        String path = cmd.awsPathKey();
+    private CommandResult aws(ParsedCommand cmd, ServerState st, int engineId, GameStateService.SessionState session) {
+        String path = cmd.awsServiceOperationKey();
         return switch (path) {
             case "ec2 describe-instances" -> tagged("ec2", """
                     {
@@ -381,8 +394,87 @@ public class VirtualCommandExecutor {
             case "s3api get-bucket-policy" -> tagged("s3", st.isS3BucketAllowsAppRole()
                     ? "{ \"Policy\": \"{\\\"Statement\\\":[{\\\"Effect\\\":\\\"Allow\\\"}]}\" }"
                     : "{ \"Policy\": \"{\\\"Statement\\\":[{\\\"Effect\\\":\\\"Deny\\\",\\\"Principal\\\":\\\"app-role\\\"}]}\" }");
+            case "logs start-query" -> logsStartQuery(cmd, session);
+            case "logs get-query-results" -> logsGetQueryResults(cmd, session);
+            case "logs describe-log-groups" -> tagged("cloudwatch-logs",
+                    awsObservabilityCliService.describeLogGroups(session));
+            case "logs filter-log-events" -> tagged("cloudwatch-logs",
+                    awsObservabilityCliService.filterLogEvents(session, cmd));
+            case "cloudwatch describe-alarms" -> tagged("cloudwatch",
+                    awsObservabilityCliService.describeAlarms(session));
+            case "cloudwatch list-metrics" -> tagged("cloudwatch",
+                    awsObservabilityCliService.listMetrics(session, awsFlag(cmd, "--namespace")));
+            case "cloudwatch get-metric-data" -> tagged("cloudwatch",
+                    awsObservabilityCliService.getMetricData(session, cmd));
             default -> CommandResult.output("aws: unknown or unsupported operation in simulator: " + path);
         };
+    }
+
+    private CommandResult logsStartQuery(ParsedCommand cmd, GameStateService.SessionState session) {
+        String logGroup = awsFlag(cmd, "--log-group-name");
+        String query = awsFlag(cmd, "--query-string");
+        if (query == null) {
+            query = "fields @timestamp, @message | limit 20";
+        }
+        Long start = parseLongFlag(cmd, "--start-time");
+        Long end = parseLongFlag(cmd, "--end-time");
+        Map<String, Object> started = logsInsightsService.startQuery(session, logGroup, query, start, end);
+        return tagged("logs-insights", """
+                {
+                  "queryId": "%s",
+                  "status": "%s"
+                }""".formatted(started.get("queryId"), started.get("status")));
+    }
+
+    private CommandResult logsGetQueryResults(ParsedCommand cmd, GameStateService.SessionState session) {
+        String queryId = awsFlag(cmd, "--query-id");
+        if (queryId == null) {
+            return CommandResult.output("aws logs get-query-results: missing --query-id");
+        }
+        Map<String, Object> results = logsInsightsService.getQueryResults(session, queryId);
+        return tagged("logs-insights", toJson(results));
+    }
+
+    private static String awsFlag(ParsedCommand cmd, String flag) {
+        return AwsObservabilityCliService.awsFlag(cmd, flag);
+    }
+
+    private static Long parseLongFlag(ParsedCommand cmd, String flag) {
+        String raw = awsFlag(cmd, flag);
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String toJson(Map<String, Object> map) {
+        StringBuilder sb = new StringBuilder("{");
+        boolean first = true;
+        for (Map.Entry<String, Object> e : map.entrySet()) {
+            if (!first) {
+                sb.append(',');
+            }
+            first = false;
+            sb.append('"').append(e.getKey()).append("\":");
+            Object v = e.getValue();
+            if (v instanceof String s) {
+                sb.append('"').append(s.replace("\\", "\\\\").replace("\"", "\\\"")).append('"');
+            } else if (v instanceof List<?> list) {
+                sb.append(list.toString());
+            } else if (v instanceof Map<?, ?> nested) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> cast = (Map<String, Object>) nested;
+                sb.append(toJson(cast));
+            } else {
+                sb.append(v);
+            }
+        }
+        sb.append('}');
+        return sb.toString();
     }
 
     private String securityGroupsJson(ServerState st, int engineId) {
