@@ -1,0 +1,2 @@
+<%@ page pageEncoding="UTF-8" %>
+<span class="wordmark" aria-label="TroubleOps"><span class="wordmark-trouble">Trouble</span><span class="wordmark-ops">Ops</span></span>

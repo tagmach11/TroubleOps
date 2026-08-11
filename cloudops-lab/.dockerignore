@@ -1,0 +1,6 @@
+target
+.tools
+.git
+.idea
+*.iml
+.DS_Store

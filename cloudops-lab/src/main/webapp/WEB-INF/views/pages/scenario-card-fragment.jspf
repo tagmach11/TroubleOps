@@ -1,0 +1,26 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="s" value="${card.scenario}"/>
+<article class="scenario-card glass-panel ${card.completed ? 'is-completed' : ''} ${not card.unlocked ? 'is-locked' : ''}">
+    <div class="scenario-level">#<fmt:formatNumber value="${s.id}" minIntegerDigits="2" pattern="00"/> &middot; <c:out value="${s.tierLabel}"/></div>
+    <h2><c:out value="${s.title}"/></h2>
+    <div class="scenario-meta">
+        <span class="stars"><c:out value="${s.difficultyStars()}"/></span>
+        <span class="badge badge-${s.severity eq 'CRITICAL' ? 'crit' : s.severity eq 'HIGH' ? 'high' : 'med'}"><c:out value="${s.severity}"/></span>
+    </div>
+    <p class="scenario-desc"><c:out value="${s.description}"/></p>
+    <div class="scenario-footer">
+        <c:choose>
+            <c:when test="${card.completed}">
+                <span class="status-pill status-ok">COMPLETED</span>
+                <a class="btn btn-sm btn-ghost" href="${pageContext.request.contextPath}/game/${s.id}">Replay</a>
+            </c:when>
+            <c:when test="${card.unlocked}">
+                <span class="status-pill status-run">AVAILABLE</span>
+                <a class="btn btn-sm btn-primary" href="${pageContext.request.contextPath}/game/${s.id}">Start</a>
+            </c:when>
+            <c:otherwise>
+                <span class="status-pill status-lock">LOCKED</span>
+            </c:otherwise>
+        </c:choose>
+    </div>
+</article>

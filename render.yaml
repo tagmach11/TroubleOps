@@ -1,0 +1,15 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Connect GitHub repo → New Blueprint → select this file
+services:
+  - type: web
+    name: troubleops
+    runtime: docker
+    rootDir: cloudops-lab
+    dockerfilePath: Dockerfile
+    plan: free
+    healthCheckPath: /dashboard
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: CLOUDOPS_DEV_MODE
+        value: "true"

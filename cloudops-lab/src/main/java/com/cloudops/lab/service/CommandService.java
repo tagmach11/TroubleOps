@@ -1,0 +1,241 @@
+package com.cloudops.lab.service;
+
+import com.cloudops.lab.config.CloudOpsSecurityProperties;
+import com.cloudops.lab.model.Scenario;
+import com.cloudops.lab.scenario.ScenarioCatalog;
+import com.cloudops.lab.dto.TerminalExecuteResponse;
+import com.cloudops.lab.model.CommandResult;
+import com.cloudops.lab.model.ParsedCommand;
+import com.cloudops.lab.model.ServerState;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+@Service
+public class CommandService {
+
+    private final GameStateService gameStateService;
+    private final CommandParserService commandParserService;
+    private final VirtualCommandExecutor virtualCommandExecutor;
+    private final ScoreService scoreService;
+    private final ProgressService progressService;
+    private final MonitoringService monitoringService;
+    private final ScenarioService scenarioService;
+    private final CloudOpsSecurityProperties securityProperties;
+
+    public CommandService(GameStateService gameStateService,
+                          CommandParserService commandParserService,
+                          VirtualCommandExecutor virtualCommandExecutor,
+                          ScoreService scoreService,
+                          ProgressService progressService,
+                          MonitoringService monitoringService,
+                          ScenarioService scenarioService,
+                          CloudOpsSecurityProperties securityProperties) {
+        this.gameStateService = gameStateService;
+        this.commandParserService = commandParserService;
+        this.virtualCommandExecutor = virtualCommandExecutor;
+        this.scoreService = scoreService;
+        this.progressService = progressService;
+        this.monitoringService = monitoringService;
+        this.scenarioService = scenarioService;
+        this.securityProperties = securityProperties;
+    }
+
+    /** Tests and internal callers after session is already validated. */
+    public TerminalExecuteResponse execute(String sessionId, int scenarioId, String rawCommand) {
+        GameStateService.SessionState session = gameStateService.getSession(sessionId);
+        if (session == null || session.scenarioId != scenarioId) {
+            throw new IllegalArgumentException("Unknown session");
+        }
+        return execute(session, rawCommand);
+    }
+
+    public TerminalExecuteResponse execute(GameStateService.SessionState session, String rawCommand) {
+        if (rawCommand != null && rawCommand.length() > securityProperties.getMaxCommandLength()) {
+            return attachSession(TerminalExecuteResponse.fail("명령이 너무 깁니다 (최대 "
+                    + securityProperties.getMaxCommandLength() + "자)."), session);
+        }
+        List<String> chain = splitCommandChain(rawCommand);
+        if (chain.size() > securityProperties.getMaxCommandChainLength()) {
+            return attachSession(TerminalExecuteResponse.fail("한 번에 연결할 수 있는 명령은 "
+                    + securityProperties.getMaxCommandChainLength() + "개까지입니다."), session);
+        }
+        if (chain.size() <= 1) {
+            return executeOnce(session, rawCommand);
+        }
+        StringBuilder combined = new StringBuilder();
+        int totalScoreDelta = 0;
+        TerminalExecuteResponse last = null;
+        for (String segment : chain) {
+            if (segment.isBlank()) {
+                continue;
+            }
+            last = executeOnce(session, segment);
+            if (combined.length() > 0) {
+                combined.append('\n');
+            }
+            combined.append(last.getOutput() != null ? last.getOutput() : "");
+            totalScoreDelta += last.getScoreDelta();
+            if (last.getOutput() != null && last.getOutput().contains("원인 파악 없이 변경")) {
+                break;
+            }
+        }
+        if (last != null) {
+            last.setOutput(combined.toString());
+            last.setScoreDelta(totalScoreDelta);
+        }
+        return last != null ? last : attachSession(TerminalExecuteResponse.ok(""), session);
+    }
+
+    private TerminalExecuteResponse executeOnce(GameStateService.SessionState session, String rawCommand) {
+        ParsedCommand parsed = commandParserService.parse(rawCommand);
+
+        if (parsed.isEmpty()) {
+            return attachSession(TerminalExecuteResponse.ok(""), session);
+        }
+
+        session.commandCount++;
+
+        boolean wasResolved = session.serverState.isResolved();
+
+        CommandResult result = executeMetaOrVirtual(parsed, session);
+        int scoreDelta = result.getScoreDelta();
+        scoreDelta += scoreService.penalizeRepeat(session, parsed.canonicalKey());
+        if (result.getKind() == CommandResult.CommandKind.UNKNOWN) {
+            scoreDelta += scoreService.penalizeUnknown(session);
+        } else if (result.getKind() == CommandResult.CommandKind.DANGEROUS) {
+            scoreDelta += scoreService.penalizeDangerous(session);
+        } else {
+            scoreService.recordInvestigation(session, result);
+        }
+
+        boolean stateChanged = result.isStateChanged();
+        if (stateChanged) {
+            gameStateService.afterStateChange(session);
+            if (session.serverState.isResolved() && !wasResolved) {
+                String title = scenarioService.findById(session.scenarioId)
+                        .map(Scenario::getTitle)
+                        .orElse("Incident #" + session.scenarioId);
+                progressService.markCompleted(session.scenarioId, session.score, title);
+                scoreDelta += scoreService.applyDelta(session, 100);
+            }
+        }
+
+        boolean newlyResolved = session.serverState.isResolved() && !wasResolved;
+
+        TerminalExecuteResponse response = new TerminalExecuteResponse();
+        response.setSuccess(true);
+        response.setOutput(result.getOutput());
+        response.setStateChanged(stateChanged);
+        response.setScoreDelta(scoreDelta);
+        response.setResolved(session.serverState.isResolved());
+        if (newlyResolved) {
+            response.setMessage("INCIDENT RESOLVED");
+        }
+        response.setNewlyResolved(newlyResolved);
+        return attachSession(response, session);
+    }
+
+    /** Splits on {@code &&} outside single/double quotes (limited shell-style chaining). */
+    static List<String> splitCommandChain(String raw) {
+        if (raw == null || !raw.contains("&&")) {
+            return List.of(raw != null ? raw : "");
+        }
+        List<String> parts = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        boolean inSingle = false;
+        boolean inDouble = false;
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\'' && !inDouble) {
+                inSingle = !inSingle;
+                cur.append(c);
+            } else if (c == '"' && !inSingle) {
+                inDouble = !inDouble;
+                cur.append(c);
+            } else if (!inSingle && !inDouble && c == '&' && i + 1 < raw.length() && raw.charAt(i + 1) == '&') {
+                parts.add(cur.toString().trim());
+                cur.setLength(0);
+                i++;
+            } else {
+                cur.append(c);
+            }
+        }
+        if (!cur.isEmpty()) {
+            parts.add(cur.toString().trim());
+        }
+        return parts.isEmpty() ? List.of(raw.trim()) : parts;
+    }
+
+    private CommandResult executeMetaOrVirtual(ParsedCommand parsed, GameStateService.SessionState session) {
+        String lower = parsed.getRaw().toLowerCase();
+
+        if ("help".equals(parsed.getRoot())) {
+            String rest = parsed.joinedFrom(1).toLowerCase(Locale.ROOT);
+            if (rest.contains("scenario")) {
+                return CommandResult.meta(scenarioHelpText(session.scenarioId));
+            }
+            return CommandResult.meta(buildHelpText());
+        }
+        if (parsed.getRoot().equals("echo")) {
+            return CommandResult.meta(parsed.joinedFrom(1));
+        }
+        if ("whoami".equals(parsed.getRoot())) {
+            return CommandResult.meta("cloudops");
+        }
+        if ("hostname".equals(parsed.getRoot())) {
+            return CommandResult.meta("web-server");
+        }
+        if ("date".equals(parsed.getRoot())) {
+            return CommandResult.meta("Fri Aug  7 14:03:11 KST 2026");
+        }
+
+        if (!virtualCommandExecutor.isWhitelisted(parsed)) {
+            return CommandResult.unknown("bash: " + parsed.getRoot() + ": command not found", 0);
+        }
+
+        return virtualCommandExecutor.executeVirtualCommand(parsed, session);
+    }
+
+    private TerminalExecuteResponse attachSession(TerminalExecuteResponse response, GameStateService.SessionState session) {
+        ServerState st = session.serverState;
+        response.setBrowserStatus(st.getBrowserStatus());
+        Map<String, Object> metrics = monitoringService.computeMetrics(session.engineId, st);
+        response.setMetrics(metrics);
+        response.setResolved(st.isResolved());
+        response.setCurrentScore(session.score);
+        return response;
+    }
+
+    private String buildHelpText() {
+        return """
+                CloudOps Lab Terminal (simulated — no real shell)
+                ─────────────────────────────────────────────────
+                Type: help scenario   — current incident minimum commands
+                Docs: docs/SCENARIO_CATALOG.md (50 missions · Basic 30 + 대규모 인프라 20)
+
+                Linux: ping, curl, ps, top, df, du, ss, netstat→ss, ip route→network
+                       systemctl, tail, cat, ls, printenv, nslookup, dig, nc, truncate
+
+                AWS:   aws ec2|rds|elbv2|iam|s3|sts (virtual JSON output)
+
+                Game:  sg, rds, dns, config, nginx, alb, iam, s3, route, docker,
+                       deployment, network, db, mysql-connect-test
+
+                Meta:  help, help scenario, whoami, hostname, echo, clear (browser-side)
+                """;
+    }
+
+    private String scenarioHelpText(int scenarioId) {
+        String fix = ScenarioCatalog.fixHint(scenarioId);
+        if (fix == null) {
+            return "No playbook for scenario " + scenarioId + ". See docs/SCENARIO_CATALOG.md";
+        }
+        String tier = ScenarioCatalog.find(scenarioId).map(e -> e.tier().label() + " · ").orElse("");
+        return "Scenario #" + scenarioId + " (" + tier + ")\n  " + fix
+                + "\n\nInvestigate: COMMAND HELP sidebar or docs/SCENARIO_CATALOG.md";
+    }
+}
