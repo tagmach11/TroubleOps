@@ -756,10 +756,19 @@
     }
   }
 
+  function formatDimensions(dims) {
+    if (!dims || typeof dims !== "object") return "—";
+    return Object.keys(dims)
+      .map(function (k) {
+        return k + "=" + dims[k];
+      })
+      .join(", ");
+  }
+
   function renderAlarmsTable(alarms) {
     if (!cwAlarmsBody) return;
     if (!alarms.length) {
-      cwAlarmsBody.innerHTML = '<tr><td colspan="5" class="muted">No alarms</td></tr>';
+      cwAlarmsBody.innerHTML = '<tr><td colspan="6" class="muted">No alarms</td></tr>';
       return;
     }
     cwAlarmsBody.innerHTML = alarms
@@ -782,6 +791,9 @@
           "</span></td>" +
           "<td>" +
           escapeHtml(a.metricLabel || "") +
+          "</td>" +
+          '<td class="cw-dimensions mono">' +
+          escapeHtml(formatDimensions(a.dimensions)) +
           "</td>" +
           "<td>" +
           escapeHtml(a.comparisonOperator || "") +
@@ -1479,12 +1491,20 @@
       "</code></p>";
   }
 
+  function refreshLogsIfActive() {
+    const logsPanel = document.getElementById("panel-logs");
+    if (logsPanel && logsPanel.classList.contains("active") && logsMode === "streams") {
+      fetchLogEvents(true);
+    }
+  }
+
   window.CloudOpsGame = {
     applyScoreDelta: applyScoreDelta,
     setScore: setScore,
     setBrowserStatus: setBrowserStatus,
     setIncidentResolved: setIncidentResolved,
     refreshState: fetchGameState,
+    refreshLogs: refreshLogsIfActive,
     updateMetrics: function () {
       fetchGameState();
     },

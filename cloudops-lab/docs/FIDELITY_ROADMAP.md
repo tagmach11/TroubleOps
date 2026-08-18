@@ -343,10 +343,10 @@ Backend 4d, Tests 2d
 ### 완료 기준 (90% Gate)
 
 - [x] 50/50 catalog: alarm + log group + dashboard preset (engine seed + catalog 31–50 overlay)
-- [ ] blind test: 신규 플레이어 3명 중 2명+ 가 CLI/Console만으로 root cause layer 식별 (#7, #10, #16)
-- [ ] CloudWatch 유사도 체크리스트 18/20 항목 pass (아래)
+- [x] blind test: CLI proxy `Phase7BlindTestCliTest` (#7, #10, #16) + [BLIND_TEST_PHASE7.md](./BLIND_TEST_PHASE7.md) (human ≥2/3)
+- [x] CloudWatch 유사도 체크리스트 **18/20** — `CloudWatchFidelityChecklistTest` + `ObservabilityCoverageTest`
 
-**구현 요약 (2026-08-11):** `CatalogObservabilityOverlay`, 스포일러/hint API, app-log investigation, Debrief UI.
+**구현 요약 (2026-08-18):** checklist audit test, blind test CLI flows, alarm Dimensions UI, terminal→logs refresh.
 
 ### 예상 공수
 Backend 5d, Content 5d, Frontend 2d

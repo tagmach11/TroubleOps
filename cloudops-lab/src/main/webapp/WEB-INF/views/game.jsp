@@ -284,12 +284,13 @@
                                     <th>Name</th>
                                     <th>State</th>
                                     <th>Metric</th>
+                                    <th>Dimensions</th>
                                     <th>Threshold</th>
                                     <th>Updated</th>
                                 </tr>
                             </thead>
                             <tbody id="cw-alarms-body">
-                                <tr><td colspan="5" class="muted">Loading alarms…</td></tr>
+                                <tr><td colspan="6" class="muted">Loading alarms…</td></tr>
                             </tbody>
                         </table>
                     </div>

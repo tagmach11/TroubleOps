@@ -125,6 +125,9 @@
       if (window.CloudOpsGame?.refreshState) {
         window.CloudOpsGame.refreshState();
       }
+      if (window.CloudOpsGame?.refreshLogs) {
+        window.CloudOpsGame.refreshLogs();
+      }
     } catch (e) {
       appendLine("Network error: " + e.message, "err");
     } finally {
