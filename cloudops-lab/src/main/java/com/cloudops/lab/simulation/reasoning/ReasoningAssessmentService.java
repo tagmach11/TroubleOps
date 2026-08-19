@@ -102,10 +102,20 @@ public class ReasoningAssessmentService {
             return "";
         }
         int pct = (Integer) snap.get("completenessPercent");
+        StringBuilder sb = new StringBuilder();
         if (pct >= 100) {
-            return "\n\n[Inference] Full diagnostic chain documented before fix — production-grade response.";
+            sb.append("\n\n[Inference] Full diagnostic chain documented before fix — production-grade response.");
+        } else if (pct >= 75) {
+            sb.append("\n\n[Inference] Resolved with ").append(pct)
+                    .append("% diagnostic chain — acceptable RCA for debrief.");
+        } else {
+            sb.append("\n\n[Inference] Resolved with ").append(pct)
+                    .append("% diagnostic chain. RCA incomplete — review `reasoning` and missed steps.");
         }
-        return "\n\n[Inference] Resolved with " + pct + "% diagnostic chain. Review `reasoning` and missed steps for debrief.";
+        if (session.fixStepsApplied > 0 && session.verificationsPerformed < session.fixStepsApplied) {
+            sb.append("\n[Verify] Some fix steps were not verified with curl/health between changes.");
+        }
+        return sb.toString();
     }
 
     private static String grade(int percent) {

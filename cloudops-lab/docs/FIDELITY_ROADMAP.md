@@ -1,7 +1,8 @@
 # TroubleOps 실무 유사도 로드맵 (→ 90%)
 
-현재 **전체 실무 유사도 ~45–55%**, **CloudWatch 유사도 ~25–35%** (2026-08 기준).  
-이 문서는 **가상 시뮬레이터** 전제를 유지하면서, 온콜 엔지니어가 **실제 CloudWatch·로그·알람 워크플로**를 그대로 연습할 수 있도록 단계별로 올리는 계획입니다.
+현재 **전체 실무 유사도 ~92%** (Phase 8 완료, 2026-08 기준).  
+이 문서는 **가상 시뮬레이터** 전제를 유지하면서, 온콜 엔지니어가 **실제 CloudWatch·로그·알람 워크플로**를 그대로 연습할 수 있도록 단계별로 올리는 계획입니다.  
+Phase 9–11은 **“정답 맞히기”가 아니라 “증거로 원인 범위를 줄이는 의사결정”** 을 시뮬레이터 핵심으로 끌어올립니다.
 
 ## 90%의 정의 (측정 가능한 기준)
 
@@ -17,6 +18,18 @@
 
 **90%가 아닌 것 (의도적 제외):** 실 AWS API 호출, 멀티 계정·Cross-account, X-Ray 분산 추적 전체, Container Insights 실데이터.
 
+## 95%의 정의 — 의사결정 중심 (Phase 11 종료 시)
+
+| 영역 | 95% 달성 시 플레이어가 할 수 있는 것 |
+|------|--------------------------------------|
+| **Decision log** | 무엇을 언제 확인했는지, 소요 시간, 수집 tag, fix/verify 순서를 incident 후 debrief에서 재현 |
+| **Hypothesis workbench** | “DB / nginx / deploy / network” 등 후보를 등록하고 증거로 confirmed / ruled-out / open 상태 관리 |
+| **Choice-sensitive evidence** | 먼저 본 레이어(로그 vs 메트릭 vs config)에 따라 다음 단서의 signal/noise 비율이 달라짐 |
+| **Path comparison** | 해결 후 **내 troubleshooting path vs 권장 engineering path** side-by-side 비교 |
+| **Assumption audit** | 불필요한 reboot·blind fix·hint 남용 등 anti-pattern이 decision log에 표시 |
+
+**95%가 아닌 것:** LLM 기반 자유 대화 트러블슈팅, 실시간 멀티플레이어 war room (Phase 11 이후 enterprise roadmap).
+
 ---
 
 ## 단계 요약
@@ -31,6 +44,10 @@
 | **5** | Dashboards + 서비스별 메트릭 | 88% | 78% | ALB/RDS/ELB 위젯·대시보드 |
 | **6** | CLI/API 패리티 | 90% | 82% | `aws cloudwatch` / `aws logs` |
 | **7** | 50 시나리오 + 온콜 UX | 90% | **90%** | 엔진 16–20 로그·스포일러 제거 |
+| **8** | Change correlation + Verify gate | 90% | **92%** | Recent changes, fix 간 verify |
+| **9** | Decision log | 90% | **93%** | 명령·시간·tag·fix 이력 UI + debrief |
+| **10** | Hypothesis workbench | 90% | **94%** | 가설 등록·기각·confirmed + blueprint 연동 |
+| **11** | Choice-sensitive evidence | 90% | **95%** | 조사 순서·레이어에 따른 signal/noise |
 
 ---
 
@@ -353,6 +370,190 @@ Backend 5d, Content 5d, Frontend 2d
 
 ---
 
+## Phase 8 — Change correlation + Verification gate (전체 ~92%)
+
+### 목표
+실무 **“한 번에 하나 바꾸고 검증”** 워크플로와 **최근 변경(Recent changes)** 상관을 시뮬레이터에 반영한다.
+
+### 백엔드
+
+1. **Recent changes**
+   - [x] `CatalogChangeLibrary` — catalog 1–30 deploy/change 마커
+   - [x] `RecentChangesService` — timeline feed + catalog overlay 스냅샷
+   - [x] `GET /api/game/state` → `recentChanges`
+
+2. **Verification gate**
+   - [x] `VerificationGateService` — fix 후 `awaitingVerification`; verify 전 다음 fix 차단
+   - [x] verify: `curl-test`, `curl localhost`, `/health`, `aws elbv2 describe-target-health`
+   - [x] partial fix 시 터미널 `[Verify]` suffix
+
+3. **Debrief RCA**
+   - [x] fix/verify 불균형 시 debrief 경고
+   - [x] `rcaComplete` / `rcaMessage` in debrief payload
+
+### 프론트엔드
+
+1. **Incident 패널**
+   - [x] Recent changes 목록
+   - [x] verify 대기 배너 (`verification.awaitingVerification`)
+
+2. **Debrief**
+   - [x] RCA complete/incomplete 표시
+
+### 완료 기준
+
+- [x] 연속 fix without verify → 차단 + 회귀 테스트 (`Phase8VerificationGateTest`)
+- [x] fix-chain 테스트에 `TrainingTestSupport.verify()` 삽입
+- [x] `mvn test` green
+
+**구현 요약 (2026-08-19):** verification gate, recent changes API/UI, debrief RCA flag.
+
+### 예상 공수
+Backend 2d, Frontend 1d, Tests 1d
+
+---
+
+## Phase 9 — Decision log (전체 ~93%)
+
+### 목표
+플레이어의 **troubleshooting path** 를 incident 종료 후 재현할 수 있게 한다. “무엇을 확인했고, 얼마나 걸렸고, 어디서 fix를 시도했는지”가 debrief의 1급 데이터가 된다.
+
+### 백엔드
+
+1. **`DecisionLogService`** (신규)
+   - `SessionState`에 append-only `decisionEvents[]`: `{ atSimMinute, wallMs, kind, label, command?, tagsAdded?, scoreDelta? }`
+   - kind: `INVESTIGATE` | `FIX` | `VERIFY` | `HINT` | `HYPOTHESIS` | `DANGEROUS` | `META`
+   - `CommandService.execute()` / hint API / hypothesis / dangerous command hook에서 기록
+
+2. **Path metrics**
+   - `timeToFirstInvestigation`, `timeToFirstFix`, `investigationCommandCount`, `fixCommandCount`
+   - `tagsCollectedOrder[]` — investigation tag 수집 순서
+   - `unnecessaryAssumptions[]` — blind fix 시도, reboot, hint L3, repeat command 등
+
+3. **API**
+   - `GET /api/game/state` → `decisionLog` (live tail, 최근 N건)
+   - debrief → `decisionLog` 전체 + `pathMetrics` + `idealPathSummary` (blueprint steps)
+
+### 프론트엔드
+
+1. **Incident 패널 — Decision log**
+   - 접을 수 있는 타임라인: 명령·패널 점프·소요 시간(Δt)
+   - tag 수집 시 ✓ 표시, fix/verify 색 구분
+
+2. **Debrief — Path replay**
+   - 전체 decision log + “first fix at T+Xm”
+   - unnecessary assumption 하이라이트 (노란/빨간 배지)
+
+### 완료 기준
+
+- [ ] 모든 터미널 명령이 decision log에 1:1 기록
+- [ ] debrief에 path metrics + full log 노출
+- [ ] blind fix 시도(rejected)도 log에 `DANGEROUS`/`BLOCKED`로 남음
+- [ ] `DecisionLogServiceTest` + UI smoke
+
+### 예상 공수
+Backend 2d, Frontend 2d, Tests 1d
+
+---
+
+## Phase 10 — Hypothesis workbench (전체 ~94%)
+
+### 목표
+“정답 한 줄” 대신 **여러 가설을 증거로 기각**하는 실무 흐름. `hypothesis add` 메모를 구조화된 workbench로 승격한다.
+
+### 백엔드
+
+1. **`HypothesisWorkbenchService`** (신규)
+   - 시나리오 engine별 **후보 가설 템플릿** (예: network / app / nginx / db / deploy / config)
+   - 상태: `OPEN` | `SUPPORTED` | `RULED_OUT` | `CONFIRMED`
+   - 전환 규칙: investigation tag·log snippet·metric alarm dimension ↔ 가설 support/refute
+
+2. **명령 확장**
+   - `hypothesis list` — 후보 + 상태
+   - `hypothesis focus <id>` — 현재 집중 가설 (decision log 연동)
+   - `hypothesis rule-out <id> [--reason]` — 근거와 함께 기각
+   - 기존 `hypothesis add <text>` → custom OPEN 가설
+
+3. **Blueprint 연동**
+   - `ReasoningBlueprint`에 `competingHypotheses[]` (id, label, refuteTags, confirmTags)
+   - completeness에 **“ruled out ≥1 wrong hypothesis”** 가중치 추가
+
+4. **API / debrief**
+   - `/api/game/state` → `hypotheses` (structured)
+   - debrief: confirmed vs ruled-out vs never considered
+
+### 프론트엔드
+
+1. **Incident — Hypothesis panel**
+   - Kanban 또는 테이블: Open / Supported / Ruled out / Confirmed
+   - tag 수집 시 자동 SUPPORTED 애니메이션 (옵션)
+
+2. **Debrief**
+   - “You ruled out X correctly / missed Y” 피드백
+   - ideal path의 첫 가설 분기와 비교
+
+### 완료 기준
+
+- [ ] engine 1–20 각 ≥3 competing hypotheses 정의
+- [ ] tag 수집만으로 최소 1개 wrong hypothesis RULED_OUT 가능 (catalog #7, #10, #16 proxy)
+- [ ] debrief hypothesis summary + grade 반영
+- [ ] `HypothesisWorkbenchTest`
+
+### 예상 공수
+Backend 3d, Content 2d, Frontend 2d, Tests 1d
+
+---
+
+## Phase 11 — Choice-sensitive evidence (전체 ~95%)
+
+### 목표
+**“무엇을 먼저 볼지”** 에 따라 useful / irrelevant / misleading 증거 비율이 달라지게 한다. systematic narrowing을 강제한다.
+
+### 백엔드
+
+1. **`EvidenceLayerModel`** (신규)
+   - 레이어: `EDGE` | `APP` | `DATA` | `NETWORK` | `DEPLOY` | `CONFIG`
+   - `session.firstLayerExamined` — 첫 investigation tag가 속한 레이어
+   - `session.layersExamined` — Set
+
+2. **`EvidencePresentationService`**
+   - 레이어별 evidence pool: `signal`, `noise`, `misleading`
+   - 규칙 예:
+     - symptom=502 + **metrics first** → ELB spike 선명, app log는 generic timeout (noise)
+     - **logs first** → upstream error 선명, CPU metric flat (misleading “not CPU”)
+     - **network first** → SG/NACL signal, app stack trace noise
+   - `LogEventStore` / CLI output / alarm `stateReason`에 **조건부 seed** (session layer state 기반)
+
+3. **Red herring & dead ends**
+   - 일부 명령은 “정상처럼 보이는” 출력 (reboot suggestion trap, stale deploy marker)
+   - decision log(Phase 9)에 `misleading` flag
+
+4. **Path comparison (debrief finale)**
+   - `idealPath`: blueprint step order + 권장 first layer
+   - `playerPath`: decision log에서 derive
+   - diff: skipped step, early fix, wrong layer first, time delta
+
+### 프론트엔드
+
+1. **Evidence quality hints (subtle)**
+   - 과도한 spoiler 없이 log/metric 행에 signal strength 아이콘 (debrief 후 full reveal)
+
+2. **Debrief — Path comparison view**
+   - Side-by-side: Your path | Recommended engineering path
+   - 레이어별 time spent pie + “started at wrong layer” callout
+
+### 완료 기준
+
+- [ ] engine 1–10에 layer-sensitive evidence (최소 2 outcomes per scenario class)
+- [ ] first-layer choice가 동일 시나리오 replay에서 다른 noise 비율 생성 (deterministic seed)
+- [ ] debrief path comparison UI + `PathComparisonTest`
+- [ ] blind test 3명 중 ≥2가 **layer**를 evidence-only로 식별 (프로토콜: Phase 7 blind test 확장)
+
+### 예상 공수
+Backend 4d, Content 3d, Frontend 2d, Tests 2d
+
+---
+
 ## CloudWatch 90% 체크리스트 (Phase 7 종료 시)
 
 | # | 항목 |
@@ -392,6 +593,14 @@ com.cloudops.lab.simulation.observability/
 ├── LogsInsightsQueryEngine.java
 ├── MetricFilterService.java
 └── DashboardDefinitionRegistry.java
+
+com.cloudops.lab.simulation.decision/          # Phase 9–11
+├── DecisionLogService.java
+├── DecisionEvent.java
+├── HypothesisWorkbenchService.java
+├── HypothesisState.java
+├── EvidenceLayerModel.java
+└── EvidencePresentationService.java
 ```
 
 **기존 클래스 역할 변경**
@@ -414,6 +623,10 @@ flowchart TD
   P5[Phase 5 Dashboards]
   P6[Phase 6 CLI Parity]
   P7[Phase 7 50 Scenarios]
+  P8[Phase 8 Verify + Changes]
+  P9[Phase 9 Decision Log]
+  P10[Phase 10 Hypothesis Workbench]
+  P11[Phase 11 Choice-Sensitive Evidence]
 
   P0 --> P1
   P1 --> P2
@@ -426,9 +639,13 @@ flowchart TD
   P4 --> P6
   P5 --> P7
   P6 --> P7
+  P7 --> P8
+  P8 --> P9
+  P9 --> P10
+  P10 --> P11
 ```
 
-**병렬 가능:** Phase 2 ↔ Phase 3 (Metrics 엔진 완료 후)
+**병렬 가능:** Phase 2 ↔ Phase 3 (Metrics 엔진 완료 후). Phase 9 backend ↔ Phase 10 blueprint authoring (API 계약 확정 후).
 
 ---
 
@@ -443,11 +660,27 @@ flowchart TD
 | 5 | 1–1.5주 |
 | 6 | 1주 |
 | 7 | 1.5–2주 |
-| **합계** | **~8–10주** |
+| 8 | 3–4일 |
+| 9 | 1주 |
+| 10 | 1–1.5주 |
+| 11 | 1.5–2주 |
+| **합계 (0–11)** | **~11–14주** |
 
 ---
 
-## 다음 액션 (Phase 1 착수)
+## 다음 액션 (Phase 9 착수)
+
+1. `DecisionLogService` + `SessionState.decisionEvents` 스키마
+2. `CommandService` / hint / hypothesis hook → event append
+3. `/api/game/state` + debrief `pathMetrics` DTO
+4. Incident 패널 Decision log UI (접이식 타임라인)
+5. `DecisionLogServiceTest` — blind fix·verify·tag 순서 기록
+
+Phase 9 → 10 → 11 순서 고정 (10·11은 decision log에 의존).
+
+---
+
+## (참고) Phase 1 착수 — 이미 완료
 
 1. `MetricCatalog` + `MetricTimeSeriesService` 스켈레ton + unit test
 2. `GameStateController`에 `/api/game/metrics` 추가

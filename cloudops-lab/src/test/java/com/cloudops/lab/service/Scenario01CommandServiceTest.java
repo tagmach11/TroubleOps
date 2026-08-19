@@ -32,8 +32,11 @@ class Scenario01CommandServiceTest {
         TrainingTestSupport.investigate(commandService, sessionId, 16);
 
         commandService.execute(sessionId, 16, "sg allow 80");
+        TrainingTestSupport.verify(commandService, sessionId, 16);
         commandService.execute(sessionId, 16, "nacl allow 80");
+        TrainingTestSupport.verify(commandService, sessionId, 16);
         commandService.execute(sessionId, 16, "route add igw-public");
+        TrainingTestSupport.verify(commandService, sessionId, 16);
         TerminalExecuteResponse fix = commandService.execute(sessionId, 16, "ec2 assign-public-ip");
 
         assertTrue(fix.isResolved());

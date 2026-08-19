@@ -10,6 +10,7 @@ import com.cloudops.lab.model.ServerState;
 import com.cloudops.lab.simulation.observability.CloudWatchLogsService;
 import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
 import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
+import com.cloudops.lab.training.VerificationGateService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -31,6 +32,7 @@ public class CommandService {
     private final ReasoningAssessmentService reasoningAssessmentService;
     private final IncidentTimelineService incidentTimelineService;
     private final CloudWatchLogsService cloudWatchLogsService;
+    private final VerificationGateService verificationGateService;
 
     public CommandService(GameStateService gameStateService,
                           CommandParserService commandParserService,
@@ -42,7 +44,8 @@ public class CommandService {
                           CloudOpsSecurityProperties securityProperties,
                           ReasoningAssessmentService reasoningAssessmentService,
                           IncidentTimelineService incidentTimelineService,
-                          CloudWatchLogsService cloudWatchLogsService) {
+                          CloudWatchLogsService cloudWatchLogsService,
+                          VerificationGateService verificationGateService) {
         this.gameStateService = gameStateService;
         this.commandParserService = commandParserService;
         this.virtualCommandExecutor = virtualCommandExecutor;
@@ -54,6 +57,7 @@ public class CommandService {
         this.reasoningAssessmentService = reasoningAssessmentService;
         this.incidentTimelineService = incidentTimelineService;
         this.cloudWatchLogsService = cloudWatchLogsService;
+        this.verificationGateService = verificationGateService;
     }
 
     /** Tests and internal callers after session is already validated. */
@@ -126,11 +130,15 @@ public class CommandService {
             if ("logs filter-log-events".equals(parsed.awsServiceOperationKey())) {
                 scoreService.recordTag(session, "app-log");
             }
+            verificationGateService.onCommandExecuted(session, parsed, result);
         }
 
         boolean stateChanged = result.isStateChanged();
         if (stateChanged) {
             gameStateService.afterStateChange(session);
+            if (result.getKind() == CommandResult.CommandKind.RESOLUTION) {
+                verificationGateService.afterFixApplied(session, true);
+            }
             if (session.serverState.isResolved() && !wasResolved) {
                 session.resolvedAtSimulationMinute = session.simulationMinute;
                 String title = scenarioService.findById(session.scenarioId)
@@ -147,7 +155,14 @@ public class CommandService {
 
         TerminalExecuteResponse response = new TerminalExecuteResponse();
         response.setSuccess(true);
-        response.setOutput(result.getOutput());
+        String output = result.getOutput();
+        if (result.getKind() == CommandResult.CommandKind.RESOLUTION
+                && stateChanged
+                && !session.serverState.isResolved()
+                && session.awaitingVerification) {
+            output = (output != null ? output : "") + verificationGateService.partialFixSuffix();
+        }
+        response.setOutput(output);
         response.setStateChanged(stateChanged);
         response.setScoreDelta(scoreDelta);
         response.setResolved(session.serverState.isResolved());

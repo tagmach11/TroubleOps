@@ -35,10 +35,15 @@
   const incidentResolutionSummary = document.getElementById("incident-resolution-summary");
   const incidentAlarmSummary = document.getElementById("incident-alarm-summary");
   const incidentCloudWatchJump = document.getElementById("incident-cloudwatch-jump");
+  const incidentVerifyBanner = document.getElementById("incident-verify-banner");
+  const incidentVerifyText = document.getElementById("incident-verify-text");
+  const recentChangesPanel = document.getElementById("recent-changes-panel");
+  const recentChangesList = document.getElementById("recent-changes-list");
   const internalNoteLabel = document.getElementById("internal-note-label");
   const internalNote = document.getElementById("internal-note");
   const debriefPanel = document.getElementById("debrief-panel");
   const debriefGrade = document.getElementById("debrief-grade");
+  const debriefRca = document.getElementById("debrief-rca");
   const debriefPattern = document.getElementById("debrief-pattern");
   const debriefAlarmHistory = document.getElementById("debrief-alarm-history");
   const debriefInsights = document.getElementById("debrief-insights");
@@ -966,6 +971,15 @@
         (r.grade || "—") +
         (r.completenessPercent != null ? " · " + r.completenessPercent + "% chain" : "");
     }
+    if (debriefRca) {
+      if (debrief.rcaMessage) {
+        debriefRca.textContent = debrief.rcaMessage;
+        debriefRca.classList.remove("hidden", "rca-complete", "rca-incomplete");
+        debriefRca.classList.add(debrief.rcaComplete ? "rca-complete" : "rca-incomplete");
+      } else {
+        debriefRca.classList.add("hidden");
+      }
+    }
     if (debriefPattern) {
       debriefPattern.textContent = r.realWorldPattern || "";
     }
@@ -1007,6 +1021,38 @@
             .join("")
         : "<li class=\"muted\">No Insights queries run</li>";
     }
+  }
+
+  function applyVerificationState(verification) {
+    if (!incidentVerifyBanner) return;
+    const awaiting = verification && verification.awaitingVerification;
+    incidentVerifyBanner.classList.toggle("hidden", !awaiting);
+    if (awaiting && incidentVerifyText) {
+      const fixes = verification.fixStepsApplied != null ? verification.fixStepsApplied : 0;
+      const verifs = verification.verificationsPerformed != null ? verification.verificationsPerformed : 0;
+      incidentVerifyText.textContent =
+        "이전 변경을 검증한 뒤 다음 수정을 적용하세요. (fixes " +
+        fixes +
+        " · verified " +
+        verifs +
+        ") — curl-test / localhost /health / target-health";
+    }
+  }
+
+  function applyRecentChanges(recentChanges) {
+    if (!recentChangesPanel || !recentChangesList) return;
+    const rows = recentChanges && Array.isArray(recentChanges.changes) ? recentChanges.changes : [];
+    if (!rows.length) {
+      recentChangesPanel.hidden = true;
+      recentChangesList.innerHTML = "";
+      return;
+    }
+    recentChangesPanel.hidden = false;
+    recentChangesList.innerHTML = rows
+      .map(function (row) {
+        return "<li>" + escapeHtml(row.label || "") + "</li>";
+      })
+      .join("");
   }
 
   function updateIncidentPagerBanner(ui) {
@@ -1301,6 +1347,8 @@
     if (typeof data.score === "number") setScore(data.score);
     if (data.ui) applyUiState(data.ui);
     applyReasoning(data.reasoning, data.timeline);
+    applyVerificationState(data.verification);
+    applyRecentChanges(data.recentChanges);
     if (data.debrief) {
       renderDebrief(data.debrief);
     }

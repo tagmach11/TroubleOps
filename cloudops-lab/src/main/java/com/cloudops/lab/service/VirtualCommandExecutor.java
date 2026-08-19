@@ -5,6 +5,7 @@ import com.cloudops.lab.model.ParsedCommand;
 import com.cloudops.lab.model.ServerState;
 import com.cloudops.lab.training.DangerousCommandService;
 import com.cloudops.lab.training.InvestigationGateService;
+import com.cloudops.lab.training.VerificationGateService;
 import com.cloudops.lab.simulation.observability.CloudWatchLogsService;
 import com.cloudops.lab.simulation.observability.AwsObservabilityCliService;
 import com.cloudops.lab.simulation.observability.LogsInsightsService;
@@ -33,6 +34,7 @@ public class VirtualCommandExecutor {
 
     private final ScenarioStateEngine scenarioStateEngine;
     private final InvestigationGateService investigationGateService;
+    private final VerificationGateService verificationGateService;
     private final DangerousCommandService dangerousCommandService;
     private final CloudWatchLogsService cloudWatchLogsService;
     private final LogsInsightsService logsInsightsService;
@@ -40,12 +42,14 @@ public class VirtualCommandExecutor {
 
     public VirtualCommandExecutor(ScenarioStateEngine scenarioStateEngine,
                                     InvestigationGateService investigationGateService,
+                                    VerificationGateService verificationGateService,
                                     DangerousCommandService dangerousCommandService,
                                     CloudWatchLogsService cloudWatchLogsService,
                                     LogsInsightsService logsInsightsService,
                                     AwsObservabilityCliService awsObservabilityCliService) {
         this.scenarioStateEngine = scenarioStateEngine;
         this.investigationGateService = investigationGateService;
+        this.verificationGateService = verificationGateService;
         this.dangerousCommandService = dangerousCommandService;
         this.cloudWatchLogsService = cloudWatchLogsService;
         this.logsInsightsService = logsInsightsService;
@@ -760,6 +764,10 @@ public class VirtualCommandExecutor {
     }
 
     private CommandResult resolution(String message, GameStateService.SessionState session, Runnable apply) {
+        Optional<CommandResult> verifyBlock = verificationGateService.blockIfAwaitingVerification(session);
+        if (verifyBlock.isPresent()) {
+            return verifyBlock.get();
+        }
         CommandResult blocked = investigationGateService.blockResolutionIfNeeded(session);
         if (blocked != null) {
             return blocked;

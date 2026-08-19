@@ -111,4 +111,14 @@ public final class TrainingTestSupport {
             }
         }
     }
+
+    /** Phase 8 — run between consecutive fix commands in tests. */
+    public static void verify(CommandService commandService, String sessionId, int catalogScenarioId) {
+        int engineId = ScenarioCatalog.engineId(catalogScenarioId);
+        switch (engineId) {
+            case 2, 9, 14, 16, 19 -> commandService.execute(sessionId, catalogScenarioId, "curl localhost");
+            case 10 -> commandService.execute(sessionId, catalogScenarioId, "aws elbv2 describe-target-health");
+            default -> commandService.execute(sessionId, catalogScenarioId, "curl-test");
+        }
+    }
 }

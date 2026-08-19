@@ -163,5 +163,10 @@ public class GameStateService {
         public long nextLogEventId = 1;
         /** CloudWatch Logs Insights async jobs by queryId. */
         public Map<String, InsightsQueryJob> insightQueries = new LinkedHashMap<>();
+        /** Phase 8: verify between consecutive fix commands. */
+        public boolean awaitingVerification;
+        public int fixStepsApplied;
+        public int verificationsPerformed;
+        public int lastFixSimulationMinute = -1;
     }
 }

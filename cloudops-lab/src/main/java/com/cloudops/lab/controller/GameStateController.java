@@ -12,6 +12,7 @@ import com.cloudops.lab.simulation.observability.MetricFilterService;
 import com.cloudops.lab.simulation.observability.MetricTimeSeriesService;
 import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
 import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
+import com.cloudops.lab.simulation.timeline.RecentChangesService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import com.cloudops.lab.service.ScoreService;
@@ -43,6 +44,7 @@ public class GameStateController {
     private final ReasoningAssessmentService reasoningAssessmentService;
     private final IncidentTimelineService incidentTimelineService;
     private final ScoreService scoreService;
+    private final RecentChangesService recentChangesService;
 
     public GameStateController(MonitoringService monitoringService,
                                MetricTimeSeriesService metricTimeSeriesService,
@@ -55,7 +57,8 @@ public class GameStateController {
                                GameSessionSecurityService gameSessionSecurity,
                                ReasoningAssessmentService reasoningAssessmentService,
                                IncidentTimelineService incidentTimelineService,
-                               ScoreService scoreService) {
+                               ScoreService scoreService,
+                               RecentChangesService recentChangesService) {
         this.monitoringService = monitoringService;
         this.metricTimeSeriesService = metricTimeSeriesService;
         this.cloudWatchAlarmService = cloudWatchAlarmService;
@@ -68,6 +71,7 @@ public class GameStateController {
         this.reasoningAssessmentService = reasoningAssessmentService;
         this.incidentTimelineService = incidentTimelineService;
         this.scoreService = scoreService;
+        this.recentChangesService = recentChangesService;
     }
 
     @PostMapping("/hint")
@@ -223,6 +227,11 @@ public class GameStateController {
         body.put("ui", scenarioPresentationService.buildUiState(session, alarmSnap, metrics));
         body.put("reasoning", reasoningAssessmentService.buildSnapshot(session));
         body.put("timeline", incidentTimelineService.snapshot(session));
+        body.put("recentChanges", recentChangesService.snapshot(session));
+        body.put("verification", Map.of(
+                "awaitingVerification", session.awaitingVerification,
+                "fixStepsApplied", session.fixStepsApplied,
+                "verificationsPerformed", session.verificationsPerformed));
         body.put("hintsUsed", session.hintsUsed);
         body.put("resolved", session.serverState.isResolved());
         if (session.serverState.isResolved()) {
@@ -234,7 +243,8 @@ public class GameStateController {
     private Map<String, Object> buildDebrief(GameStateService.SessionState session,
                                              Map<String, Object> alarmSnap) {
         Map<String, Object> debrief = new LinkedHashMap<>();
-        debrief.put("reasoning", reasoningAssessmentService.buildSnapshot(session));
+        Map<String, Object> reasoning = reasoningAssessmentService.buildSnapshot(session);
+        debrief.put("reasoning", reasoning);
         debrief.put("alarmHistory", alarmSnap.getOrDefault("alarmHistory", List.of()));
         List<Map<String, Object>> queries = new ArrayList<>();
         if (session.insightQueries != null) {
@@ -250,6 +260,11 @@ public class GameStateController {
         }
         debrief.put("insightsQueries", queries);
         debrief.put("timeline", incidentTimelineService.snapshot(session));
+        int pct = (Integer) reasoning.getOrDefault("completenessPercent", 0);
+        debrief.put("rcaComplete", pct >= 75);
+        debrief.put("rcaMessage", pct >= 75
+                ? "Diagnostic chain sufficient for production debrief."
+                : "RCA incomplete — review missed inference steps.");
         return debrief;
     }
 }

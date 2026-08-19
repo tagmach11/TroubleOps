@@ -40,7 +40,8 @@ public class ScenarioTimelineLibrary {
     }
 
     public List<TimelineEventDef> forCatalog(int catalogId, int engineId) {
-        return CatalogObservabilityOverlay.mergeTimeline(catalogId, engineId, forEngine(engineId));
+        List<TimelineEventDef> merged = CatalogObservabilityOverlay.mergeTimeline(catalogId, engineId, forEngine(engineId));
+        return CatalogChangeLibrary.merge(catalogId, merged);
     }
 
     private static List<TimelineEventDef> defaultOps(int engineId) {

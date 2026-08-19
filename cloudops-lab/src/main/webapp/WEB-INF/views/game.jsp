@@ -71,6 +71,14 @@
                         <span id="incident-alarm-summary">Checking alarms…</span>
                         <button type="button" class="incident-cw-jump" id="incident-cloudwatch-jump">View in CloudWatch</button>
                     </div>
+                    <div class="incident-verify-banner hidden" id="incident-verify-banner">
+                        <span class="verify-icon" aria-hidden="true">⚠</span>
+                        <span id="incident-verify-text">이전 변경을 검증한 뒤 다음 수정을 적용하세요.</span>
+                    </div>
+                    <div class="recent-changes-panel" id="recent-changes-panel" hidden>
+                        <h3 class="recent-changes-title">Recent changes</h3>
+                        <ul class="recent-changes-list" id="recent-changes-list"></ul>
+                    </div>
                     <dl class="incident-dl">
                         <dt>Scenario</dt><dd><c:out value="${scenario.title}"/></dd>
                         <dt>Started</dt><dd id="incident-started-at">3 minutes ago</dd>
@@ -92,6 +100,7 @@
                     <div class="debrief-panel hidden" id="debrief-panel">
                         <h3 class="debrief-title">Debrief</h3>
                         <p class="debrief-grade" id="debrief-grade"></p>
+                        <p class="debrief-rca hidden" id="debrief-rca"></p>
                         <p class="muted debrief-pattern" id="debrief-pattern"></p>
                         <h4 class="debrief-subtitle">Alarm timeline</h4>
                         <ul class="debrief-alarm-history" id="debrief-alarm-history"></ul>
