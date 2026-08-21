@@ -13,9 +13,12 @@ import java.util.Set;
 public class ReasoningAssessmentService {
 
     private final ScenarioReasoningLibrary library;
+    private final HypothesisWorkbenchService hypothesisWorkbench;
 
-    public ReasoningAssessmentService(ScenarioReasoningLibrary library) {
+    public ReasoningAssessmentService(ScenarioReasoningLibrary library,
+                                        HypothesisWorkbenchService hypothesisWorkbench) {
         this.library = library;
+        this.hypothesisWorkbench = hypothesisWorkbench;
     }
 
     public Map<String, Object> buildSnapshot(GameStateService.SessionState session) {
@@ -44,7 +47,9 @@ public class ReasoningAssessmentService {
             steps.add(row);
         }
         int total = blueprint.steps().size();
-        int percent = total == 0 ? 100 : (satisfied * 100 / total);
+        int stepPct = total == 0 ? 100 : (satisfied * 100 / total);
+        int bonus = hypothesisWorkbench.hypothesisBonus(session);
+        int percent = Math.min(100, stepPct + bonus);
         boolean patternRevealed = session.hintsUsed >= 2
                 || (session.serverState != null && session.serverState.isResolved());
         out.put("available", true);
@@ -53,12 +58,12 @@ public class ReasoningAssessmentService {
         }
         out.put("realWorldPatternRevealed", patternRevealed);
         out.put("steps", steps);
+        out.put("stepCompletenessPercent", stepPct);
+        out.put("hypothesisDisciplineBonus", bonus);
         out.put("completenessPercent", percent);
         out.put("grade", grade(percent));
         out.put("antiPatterns", blueprint.commonAntiPatterns());
-        if (session.playerHypotheses != null && !session.playerHypotheses.isEmpty()) {
-            out.put("hypotheses", List.copyOf(session.playerHypotheses));
-        }
+        out.put("hypothesisWorkbench", hypothesisWorkbench.buildSnapshot(session));
         return out;
     }
 
@@ -114,6 +119,12 @@ public class ReasoningAssessmentService {
         }
         if (session.fixStepsApplied > 0 && session.verificationsPerformed < session.fixStepsApplied) {
             sb.append("\n[Verify] Some fix steps were not verified with curl/health between changes.");
+        }
+        int bonus = hypothesisWorkbench.hypothesisBonus(session);
+        if (bonus >= 10) {
+            sb.append("\n[Hypothesis] Ruled out alternative causes (+").append(bonus).append("% discipline bonus).");
+        } else {
+            sb.append("\n[Hypothesis] Consider ruling out wrong causes with `hypothesis list` / evidence.");
         }
         return sb.toString();
     }

@@ -164,7 +164,8 @@ public class ScenarioReasoningLibrary {
     }
 
     private void register(int engineId, String pattern, List<ReasoningStep> steps, List<String> anti) {
-        byEngine.put(engineId, new ReasoningBlueprint(engineId, pattern, steps, anti));
+        byEngine.put(engineId, new ReasoningBlueprint(
+                engineId, pattern, steps, anti, CompetingHypothesisTemplates.forEngine(engineId)));
     }
 
     private static ReasoningStep step(String id, String label, String rationale, Set<String> tag) {

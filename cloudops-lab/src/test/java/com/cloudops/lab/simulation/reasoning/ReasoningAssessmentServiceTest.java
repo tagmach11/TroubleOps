@@ -13,7 +13,8 @@ class ReasoningAssessmentServiceTest {
     @Test
     void completenessReflectsInvestigationTags() {
         ScenarioReasoningLibrary library = new ScenarioReasoningLibrary();
-        ReasoningAssessmentService svc = new ReasoningAssessmentService(library);
+        HypothesisWorkbenchService workbench = new HypothesisWorkbenchService(library);
+        ReasoningAssessmentService svc = new ReasoningAssessmentService(library, workbench);
 
         GameStateService.SessionState session = new GameStateService.SessionState();
         session.scenarioId = 15;
@@ -24,14 +25,17 @@ class ReasoningAssessmentServiceTest {
 
         var snap = svc.buildSnapshot(session);
         assertTrue((Boolean) snap.get("available"));
-        assertEquals(66, snap.get("completenessPercent"));
-        assertEquals("C", snap.get("grade"));
+        assertEquals(66, snap.get("stepCompletenessPercent"));
+        assertEquals(15, snap.get("hypothesisDisciplineBonus"));
+        assertEquals(81, snap.get("completenessPercent"));
+        assertEquals("B", snap.get("grade"));
     }
 
     @Test
     void fullChainGradesA() {
         ScenarioReasoningLibrary library = new ScenarioReasoningLibrary();
-        ReasoningAssessmentService svc = new ReasoningAssessmentService(library);
+        HypothesisWorkbenchService workbench = new HypothesisWorkbenchService(library);
+        ReasoningAssessmentService svc = new ReasoningAssessmentService(library, workbench);
 
         GameStateService.SessionState session = new GameStateService.SessionState();
         session.scenarioId = 15;
@@ -47,7 +51,8 @@ class ReasoningAssessmentServiceTest {
     @Test
     void realWorldPatternHiddenUntilHintL2() {
         ScenarioReasoningLibrary library = new ScenarioReasoningLibrary();
-        ReasoningAssessmentService svc = new ReasoningAssessmentService(library);
+        HypothesisWorkbenchService workbench = new HypothesisWorkbenchService(library);
+        ReasoningAssessmentService svc = new ReasoningAssessmentService(library, workbench);
 
         GameStateService.SessionState session = new GameStateService.SessionState();
         session.scenarioId = 15;

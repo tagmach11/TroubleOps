@@ -446,10 +446,12 @@ Backend 2d, Frontend 1d, Tests 1d
 
 ### 완료 기준
 
-- [ ] 모든 터미널 명령이 decision log에 1:1 기록
-- [ ] debrief에 path metrics + full log 노출
-- [ ] blind fix 시도(rejected)도 log에 `DANGEROUS`/`BLOCKED`로 남음
-- [ ] `DecisionLogServiceTest` + UI smoke
+- [x] 모든 터미널 명령이 decision log에 1:1 기록
+- [x] debrief에 path metrics + full log 노출
+- [x] blind fix 시도(rejected)도 log에 `BLOCKED`로 남음
+- [x] `Phase9DecisionLogTest` + UI decision log / debrief path
+
+**구현 요약 (2026-08-19):** `DecisionLogService`, live/debrief snapshots, Incident decision log panel, path metrics.
 
 ### 예상 공수
 Backend 2d, Frontend 2d, Tests 1d
@@ -494,10 +496,12 @@ Backend 2d, Frontend 2d, Tests 1d
 
 ### 완료 기준
 
-- [ ] engine 1–20 각 ≥3 competing hypotheses 정의
-- [ ] tag 수집만으로 최소 1개 wrong hypothesis RULED_OUT 가능 (catalog #7, #10, #16 proxy)
-- [ ] debrief hypothesis summary + grade 반영
-- [ ] `HypothesisWorkbenchTest`
+- [x] engine 1–20 각 ≥3 competing hypotheses 정의
+- [x] tag 수집만으로 최소 1개 wrong hypothesis RULED_OUT 가능 (catalog #7, #10, #16 proxy)
+- [x] debrief hypothesis summary + grade 반영 (discipline bonus)
+- [x] `Phase10HypothesisWorkbenchTest`
+
+**구현 요약 (2026-08-21):** `HypothesisWorkbenchService`, competing templates, `hypothesis list|focus|rule-out`, UI panel, debrief summary.
 
 ### 예상 공수
 Backend 3d, Content 2d, Frontend 2d, Tests 1d
@@ -668,15 +672,24 @@ flowchart TD
 
 ---
 
-## 다음 액션 (Phase 9 착수)
+## 다음 액션 (Phase 11 착수)
 
-1. `DecisionLogService` + `SessionState.decisionEvents` 스키마
-2. `CommandService` / hint / hypothesis hook → event append
-3. `/api/game/state` + debrief `pathMetrics` DTO
-4. Incident 패널 Decision log UI (접이식 타임라인)
-5. `DecisionLogServiceTest` — blind fix·verify·tag 순서 기록
+1. `EvidenceLayerModel` + `EvidencePresentationService`
+2. 레이어별 signal/noise/misleading evidence pools (engine 1–10 우선)
+3. debrief path comparison UI (your path vs ideal)
+4. `PathComparisonTest`
 
-Phase 9 → 10 → 11 순서 고정 (10·11은 decision log에 의존).
+---
+
+## (참고) Phase 10 — 완료 (2026-08-21)
+
+Hypothesis workbench, competing hypotheses, discipline bonus, Incident/Debrief UI.
+
+---
+
+## (참고) Phase 9 — 완료 (2026-08-19)
+
+`DecisionLogService`, live/debrief snapshots, Incident decision log, path metrics.
 
 ---
 

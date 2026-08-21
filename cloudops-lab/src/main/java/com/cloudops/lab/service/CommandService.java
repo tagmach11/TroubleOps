@@ -10,13 +10,17 @@ import com.cloudops.lab.model.ServerState;
 import com.cloudops.lab.simulation.observability.CloudWatchLogsService;
 import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
 import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
+import com.cloudops.lab.simulation.decision.DecisionLogService;
+import com.cloudops.lab.simulation.reasoning.HypothesisWorkbenchService;
 import com.cloudops.lab.training.VerificationGateService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class CommandService {
@@ -33,6 +37,8 @@ public class CommandService {
     private final IncidentTimelineService incidentTimelineService;
     private final CloudWatchLogsService cloudWatchLogsService;
     private final VerificationGateService verificationGateService;
+    private final DecisionLogService decisionLogService;
+    private final HypothesisWorkbenchService hypothesisWorkbenchService;
 
     public CommandService(GameStateService gameStateService,
                           CommandParserService commandParserService,
@@ -45,7 +51,9 @@ public class CommandService {
                           ReasoningAssessmentService reasoningAssessmentService,
                           IncidentTimelineService incidentTimelineService,
                           CloudWatchLogsService cloudWatchLogsService,
-                          VerificationGateService verificationGateService) {
+                          VerificationGateService verificationGateService,
+                          DecisionLogService decisionLogService,
+                          HypothesisWorkbenchService hypothesisWorkbenchService) {
         this.gameStateService = gameStateService;
         this.commandParserService = commandParserService;
         this.virtualCommandExecutor = virtualCommandExecutor;
@@ -58,6 +66,8 @@ public class CommandService {
         this.incidentTimelineService = incidentTimelineService;
         this.cloudWatchLogsService = cloudWatchLogsService;
         this.verificationGateService = verificationGateService;
+        this.decisionLogService = decisionLogService;
+        this.hypothesisWorkbenchService = hypothesisWorkbenchService;
     }
 
     /** Tests and internal callers after session is already validated. */
@@ -116,6 +126,10 @@ public class CommandService {
         session.commandCount++;
         incidentTimelineService.tick(session);
 
+        Set<String> tagsBefore = session.investigationTags != null
+                ? new LinkedHashSet<>(session.investigationTags)
+                : new LinkedHashSet<>();
+
         boolean wasResolved = session.serverState.isResolved();
 
         CommandResult result = executeMetaOrVirtual(parsed, session);
@@ -131,6 +145,7 @@ public class CommandService {
                 scoreService.recordTag(session, "app-log");
             }
             verificationGateService.onCommandExecuted(session, parsed, result);
+            hypothesisWorkbenchService.refreshFromTags(session);
         }
 
         boolean stateChanged = result.isStateChanged();
@@ -174,6 +189,7 @@ public class CommandService {
             }
         }
         response.setNewlyResolved(newlyResolved);
+        decisionLogService.recordAfterCommand(session, rawCommand, parsed, result, scoreDelta, tagsBefore);
         return attachSession(response, session);
     }
 
@@ -223,14 +239,27 @@ public class CommandService {
         }
         if ("hypothesis".equals(parsed.getRoot())) {
             String rest = parsed.joinedFrom(1).trim();
-            if (rest.toLowerCase(Locale.ROOT).startsWith("add ")) {
+            String lowerRest = rest.toLowerCase(Locale.ROOT);
+            if (lowerRest.isEmpty() || "list".equals(lowerRest)) {
+                return CommandResult.meta(hypothesisWorkbenchService.formatList(session));
+            }
+            if (lowerRest.startsWith("add ")) {
                 String text = rest.substring(4).trim();
                 if (!text.isEmpty()) {
-                    session.playerHypotheses.add(text);
-                    return CommandResult.meta("Hypothesis recorded: " + text);
+                    return CommandResult.meta(hypothesisWorkbenchService.addCustom(session, text));
                 }
             }
-            return CommandResult.meta("Usage: hypothesis add <your theory in plain language>");
+            if (lowerRest.startsWith("focus ")) {
+                String id = rest.substring(6).trim();
+                if (!id.isEmpty()) {
+                    return CommandResult.meta(hypothesisWorkbenchService.focus(session, id));
+                }
+            }
+            if (lowerRest.startsWith("rule-out ")) {
+                return CommandResult.meta(parseRuleOut(session, rest.substring(9).trim()));
+            }
+            return CommandResult.meta(
+                    "Usage: hypothesis list | add <text> | focus <id> | rule-out <id> [--reason …]");
         }
         if (parsed.getRoot().equals("echo")) {
             return CommandResult.meta(parsed.joinedFrom(1));
@@ -279,8 +308,27 @@ public class CommandService {
                 Game:  sg, rds, dns, config, nginx, alb, iam, s3, route, docker,
                        deployment, network, db, mysql-connect-test
 
-                Meta:  help, help scenario, reasoning, hypothesis add …, whoami, hostname, echo, clear (browser-side)
+                Meta:  help, help scenario, reasoning, hypothesis list|add|focus|rule-out, whoami, hostname, echo, clear (browser-side)
                 """;
+    }
+
+    private String parseRuleOut(GameStateService.SessionState session, String args) {
+        if (args.isBlank()) {
+            return "Usage: hypothesis rule-out <id> [--reason …]";
+        }
+        String id;
+        String reason = null;
+        int reasonIdx = args.indexOf("--reason");
+        if (reasonIdx >= 0) {
+            id = args.substring(0, reasonIdx).trim();
+            reason = args.substring(reasonIdx + 8).trim();
+        } else {
+            id = args.trim();
+        }
+        if (id.isEmpty()) {
+            return "Usage: hypothesis rule-out <id> [--reason …]";
+        }
+        return hypothesisWorkbenchService.ruleOut(session, id, reason);
     }
 
     private String scenarioHelpText(int scenarioId) {

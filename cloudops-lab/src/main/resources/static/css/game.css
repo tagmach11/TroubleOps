@@ -301,6 +301,145 @@
   color: var(--aws-success, #037f0c);
 }
 
+.decision-log-panel {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.85rem;
+  background: #fff;
+  border: 1px solid var(--border-subtle, #e3e6ea);
+  border-radius: 6px;
+  font-size: 0.875rem;
+}
+
+.decision-log-summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #5f6368);
+}
+
+.decision-log-list {
+  margin: 0.65rem 0 0;
+  padding-left: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.decision-log-list li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid #eef0f2;
+  line-height: 1.4;
+}
+
+.decision-log-list li:last-child {
+  border-bottom: none;
+}
+
+.decision-log-list .dec-kind {
+  display: inline-block;
+  min-width: 5.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-right: 0.35rem;
+}
+
+.decision-log-list .dec-kind-INVESTIGATE { color: #0073bb; }
+.decision-log-list .dec-kind-FIX { color: #037f0c; }
+.decision-log-list .dec-kind-VERIFY { color: #037f0c; }
+.decision-log-list .dec-kind-BLOCKED { color: #d13212; }
+.decision-log-list .dec-kind-DANGEROUS { color: #d13212; }
+.decision-log-list .dec-kind-HINT { color: #ff9900; }
+.decision-log-list .dec-kind-HYPOTHESIS { color: #663399; }
+.decision-log-list .dec-unnecessary {
+  background: #fff8e6;
+  border-left: 3px solid #f0c040;
+  padding-left: 0.5rem;
+}
+
+.debrief-path-metrics {
+  margin: 0 0 0.65rem;
+  font-size: 0.875rem;
+}
+
+.debrief-decision-log,
+.debrief-assumptions {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.debrief-assumptions li {
+  color: #d13212;
+}
+
+.hypothesis-panel {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.85rem;
+  background: #f8f9fb;
+  border: 1px solid var(--border-subtle, #e3e6ea);
+  border-radius: 6px;
+}
+
+.hypothesis-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted, #5f6368);
+}
+
+.hypothesis-grid {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.hypothesis-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 4px;
+  background: #fff;
+  border: 1px solid #e3e6ea;
+  font-size: 0.8125rem;
+}
+
+.hypothesis-card.focused {
+  border-color: #0073bb;
+  box-shadow: 0 0 0 1px #0073bb33;
+}
+
+.hypothesis-card .hyp-state {
+  flex-shrink: 0;
+  font-size: 0.625rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0.15rem 0.35rem;
+  border-radius: 3px;
+}
+
+.hyp-state-OPEN { background: #eef0f2; color: #545b64; }
+.hyp-state-SUPPORTED { background: #e6f5ff; color: #0073bb; }
+.hyp-state-RULED_OUT { background: #fdecea; color: #d13212; }
+.hyp-state-CONFIRMED { background: #e6f5ec; color: #037f0c; }
+
+.debrief-hypothesis-msg {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.debrief-hypothesis-list {
+  margin: 0 0 1rem;
+  padding-left: 1.1rem;
+  font-size: 0.8125rem;
+}
+
 .spoiler-hidden {
   display: none !important;
 }

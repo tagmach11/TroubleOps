@@ -39,6 +39,17 @@
   const incidentVerifyText = document.getElementById("incident-verify-text");
   const recentChangesPanel = document.getElementById("recent-changes-panel");
   const recentChangesList = document.getElementById("recent-changes-list");
+  const decisionLogPanel = document.getElementById("decision-log-panel");
+  const decisionLogList = document.getElementById("decision-log-list");
+  const decisionLogCount = document.getElementById("decision-log-count");
+  const debriefPathMetrics = document.getElementById("debrief-path-metrics");
+  const debriefAssumptions = document.getElementById("debrief-assumptions");
+  const debriefDecisionLog = document.getElementById("debrief-decision-log");
+  const hypothesisPanel = document.getElementById("hypothesis-panel");
+  const hypothesisGrid = document.getElementById("hypothesis-grid");
+  const hypothesisFocusLabel = document.getElementById("hypothesis-focus-label");
+  const debriefHypothesisMsg = document.getElementById("debrief-hypothesis-msg");
+  const debriefHypothesisList = document.getElementById("debrief-hypothesis-list");
   const internalNoteLabel = document.getElementById("internal-note-label");
   const internalNote = document.getElementById("internal-note");
   const debriefPanel = document.getElementById("debrief-panel");
@@ -1021,6 +1032,8 @@
             .join("")
         : "<li class=\"muted\">No Insights queries run</li>";
     }
+    renderDebriefDecisionPath(debrief);
+    renderDebriefHypothesis(debrief);
   }
 
   function applyVerificationState(verification) {
@@ -1036,6 +1049,167 @@
         " · verified " +
         verifs +
         ") — curl-test / localhost /health / target-health";
+    }
+  }
+
+  function applyHypothesisWorkbench(workbench) {
+    if (!hypothesisPanel || !hypothesisGrid) return;
+    if (!workbench || !workbench.available || !Array.isArray(workbench.items) || !workbench.items.length) {
+      hypothesisPanel.hidden = true;
+      return;
+    }
+    hypothesisPanel.hidden = false;
+    if (hypothesisFocusLabel) {
+      hypothesisFocusLabel.textContent = workbench.focusedId
+        ? "· focus: " + workbench.focusedId
+        : "";
+    }
+    hypothesisGrid.innerHTML = workbench.items
+      .map(function (item) {
+        const st = item.state || "OPEN";
+        const cls = item.focused ? " hypothesis-card focused" : " hypothesis-card";
+        const root = item.rootCause ? ' <span class="muted">(root)</span>' : "";
+        return (
+          '<div class="' +
+          cls.trim() +
+          '"><span class="hyp-state hyp-state-' +
+          escapeHtml(st) +
+          '">' +
+          escapeHtml(st.replace("_", " ")) +
+          "</span><span><strong>" +
+          escapeHtml(item.id || "") +
+          "</strong> " +
+          escapeHtml(item.label || "") +
+          root +
+          "</span></div>"
+        );
+      })
+      .join("");
+  }
+
+  function renderDebriefHypothesis(debrief) {
+    const summary = debrief && debrief.hypothesisSummary;
+    if (!summary) return;
+    if (debriefHypothesisMsg) {
+      debriefHypothesisMsg.textContent = summary.message || "";
+    }
+    if (!debriefHypothesisList) return;
+    const lines = [];
+    if (Array.isArray(summary.ruledOutCorrectly) && summary.ruledOutCorrectly.length) {
+      summary.ruledOutCorrectly.forEach(function (label) {
+        lines.push("<li>✓ Ruled out: " + escapeHtml(label) + "</li>");
+      });
+    }
+    if (Array.isArray(summary.missedToRuleOut) && summary.missedToRuleOut.length) {
+      summary.missedToRuleOut.forEach(function (label) {
+        lines.push('<li class="dec-unnecessary">○ Still open: ' + escapeHtml(label) + "</li>");
+      });
+    }
+    if (summary.confirmedRoot) {
+      lines.push("<li>Root cause: <strong>" + escapeHtml(summary.confirmedRoot) + "</strong></li>");
+    }
+    debriefHypothesisList.innerHTML = lines.length
+      ? lines.join("")
+      : "<li class=\"muted\">No hypothesis summary</li>";
+  }
+
+  function formatDeltaMs(ms) {
+    if (ms == null || ms < 0) return "";
+    if (ms < 1000) return "+" + ms + "ms";
+    return "+" + (ms / 1000).toFixed(1) + "s";
+  }
+
+  function renderDecisionEventRow(e, full) {
+    const kind = e.kind || "META";
+    const cls = e.unnecessary ? " dec-unnecessary" : "";
+    const tags =
+      e.tagsAdded && e.tagsAdded.length
+        ? ' <span class="muted">tags: ' + escapeHtml(e.tagsAdded.join(", ")) + "</span>"
+        : "";
+    const cmd = e.command && full ? ' <code class="dec-cmd">' + escapeHtml(e.command) + "</code>" : "";
+    const delta = e.deltaMs != null ? ' <span class="muted">' + formatDeltaMs(e.deltaMs) + "</span>" : "";
+    const sim = e.atSimMinute != null ? ' <span class="muted">T+' + e.atSimMinute + "m</span>" : "";
+    return (
+      '<li class="' +
+      cls +
+      '"><span class="dec-kind dec-kind-' +
+      escapeHtml(kind) +
+      '">' +
+      escapeHtml(kind) +
+      "</span>" +
+      escapeHtml(e.label || "") +
+      tags +
+      cmd +
+      delta +
+      sim +
+      "</li>"
+    );
+  }
+
+  function applyDecisionLog(decisionLog) {
+    if (!decisionLogList) return;
+    const events = decisionLog && Array.isArray(decisionLog.events) ? decisionLog.events : [];
+    if (decisionLogCount) {
+      const total = decisionLog && decisionLog.totalEvents != null ? decisionLog.totalEvents : events.length;
+      decisionLogCount.textContent = total ? "(" + total + ")" : "";
+    }
+    if (!events.length) {
+      decisionLogList.innerHTML = '<li class="muted">Commands and checks will appear here…</li>';
+      return;
+    }
+    decisionLogList.innerHTML = events.map(function (e) {
+      return renderDecisionEventRow(e, false);
+    }).join("");
+    if (decisionLogPanel && decisionLogPanel.open) {
+      decisionLogList.scrollTop = decisionLogList.scrollHeight;
+    }
+  }
+
+  function renderDebriefDecisionPath(debrief) {
+    const dl = debrief && debrief.decisionLog;
+    if (!dl) return;
+    const pm = dl.pathMetrics || {};
+    if (debriefPathMetrics) {
+      const parts = [];
+      if (pm.timeToFirstInvestigationMs != null) {
+        parts.push("first check " + formatDeltaMs(pm.timeToFirstInvestigationMs));
+      }
+      if (pm.timeToFirstFixMs != null) {
+        parts.push("first fix " + formatDeltaMs(pm.timeToFirstFixMs));
+      }
+      if (pm.investigationCommandCount != null) {
+        parts.push(pm.investigationCommandCount + " investigates");
+      }
+      if (pm.fixCommandCount != null) {
+        parts.push(pm.fixCommandCount + " fixes");
+      }
+      if (pm.blockedAttemptCount != null && pm.blockedAttemptCount > 0) {
+        parts.push(pm.blockedAttemptCount + " blocked");
+      }
+      debriefPathMetrics.textContent = parts.length ? parts.join(" · ") : "No path metrics recorded.";
+    }
+    const assumptions = dl.unnecessaryAssumptions;
+    if (debriefAssumptions) {
+      if (assumptions && assumptions.length) {
+        debriefAssumptions.classList.remove("hidden");
+        debriefAssumptions.innerHTML = assumptions
+          .map(function (a) {
+            return "<li>⚠ " + escapeHtml(a) + "</li>";
+          })
+          .join("");
+      } else {
+        debriefAssumptions.classList.add("hidden");
+        debriefAssumptions.innerHTML = "";
+      }
+    }
+    if (debriefDecisionLog && Array.isArray(dl.events)) {
+      debriefDecisionLog.innerHTML = dl.events.length
+        ? dl.events
+            .map(function (e) {
+              return renderDecisionEventRow(e, true);
+            })
+            .join("")
+        : "<li class=\"muted\">No decisions logged</li>";
     }
   }
 
@@ -1349,6 +1523,9 @@
     applyReasoning(data.reasoning, data.timeline);
     applyVerificationState(data.verification);
     applyRecentChanges(data.recentChanges);
+    applyDecisionLog(data.decisionLog);
+    const wb = data.hypothesisWorkbench || (data.reasoning && data.reasoning.hypothesisWorkbench);
+    applyHypothesisWorkbench(wb);
     if (data.debrief) {
       renderDebrief(data.debrief);
     }

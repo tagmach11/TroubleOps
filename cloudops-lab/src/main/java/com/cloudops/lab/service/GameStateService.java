@@ -3,6 +3,7 @@ package com.cloudops.lab.service;
 import com.cloudops.lab.config.CloudOpsSecurityProperties;
 import com.cloudops.lab.model.ServerState;
 import com.cloudops.lab.scenario.ScenarioCatalog;
+import com.cloudops.lab.simulation.reasoning.HypothesisState;
 import com.cloudops.lab.simulation.observability.InsightsQueryJob;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -150,6 +151,12 @@ public class GameStateService {
         public List<String> timelineFeed = new ArrayList<>();
         public List<String> timelineEmitted = new ArrayList<>();
         public List<String> playerHypotheses = new ArrayList<>();
+        /** Phase 10: structured hypothesis workbench. */
+        public Map<String, HypothesisState> hypothesisStates = new LinkedHashMap<>();
+        public Map<String, String> hypothesisRuleOutReasons = new LinkedHashMap<>();
+        public Map<String, String> customHypothesisLabels = new LinkedHashMap<>();
+        public String focusedHypothesisId;
+        public int customHypothesisCounter;
         /** Simulation minute when incident was resolved (-1 = not yet). */
         public int resolvedAtSimulationMinute = -1;
         /** Last evaluated alarm state per alarm name (transition detection). */
@@ -168,5 +175,11 @@ public class GameStateService {
         public int fixStepsApplied;
         public int verificationsPerformed;
         public int lastFixSimulationMinute = -1;
+        /** Phase 9: append-only troubleshooting decision log. */
+        public List<com.cloudops.lab.simulation.decision.DecisionEvent> decisionEvents = new ArrayList<>();
+        public List<String> tagsCollectedOrder = new ArrayList<>();
+        public List<String> unnecessaryAssumptions = new ArrayList<>();
+        public Long firstInvestigationWallMs;
+        public Long firstFixWallMs;
     }
 }
