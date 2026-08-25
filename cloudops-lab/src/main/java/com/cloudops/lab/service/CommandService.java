@@ -11,6 +11,7 @@ import com.cloudops.lab.simulation.observability.CloudWatchLogsService;
 import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
 import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
 import com.cloudops.lab.simulation.decision.DecisionLogService;
+import com.cloudops.lab.simulation.decision.EvidencePresentationService;
 import com.cloudops.lab.simulation.reasoning.HypothesisWorkbenchService;
 import com.cloudops.lab.training.VerificationGateService;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ public class CommandService {
     private final VerificationGateService verificationGateService;
     private final DecisionLogService decisionLogService;
     private final HypothesisWorkbenchService hypothesisWorkbenchService;
+    private final EvidencePresentationService evidencePresentationService;
 
     public CommandService(GameStateService gameStateService,
                           CommandParserService commandParserService,
@@ -53,7 +55,8 @@ public class CommandService {
                           CloudWatchLogsService cloudWatchLogsService,
                           VerificationGateService verificationGateService,
                           DecisionLogService decisionLogService,
-                          HypothesisWorkbenchService hypothesisWorkbenchService) {
+                          HypothesisWorkbenchService hypothesisWorkbenchService,
+                          EvidencePresentationService evidencePresentationService) {
         this.gameStateService = gameStateService;
         this.commandParserService = commandParserService;
         this.virtualCommandExecutor = virtualCommandExecutor;
@@ -68,6 +71,7 @@ public class CommandService {
         this.verificationGateService = verificationGateService;
         this.decisionLogService = decisionLogService;
         this.hypothesisWorkbenchService = hypothesisWorkbenchService;
+        this.evidencePresentationService = evidencePresentationService;
     }
 
     /** Tests and internal callers after session is already validated. */
@@ -146,7 +150,10 @@ public class CommandService {
             }
             verificationGateService.onCommandExecuted(session, parsed, result);
             hypothesisWorkbenchService.refreshFromTags(session);
+            evidencePresentationService.onTagsCollected(session, diffTags(tagsBefore, session.investigationTags));
         }
+
+        session.lastCommandMisleading = evidencePresentationService.isMisleadingInvestigation(session, parsed, result);
 
         boolean stateChanged = result.isStateChanged();
         if (stateChanged) {
@@ -171,6 +178,7 @@ public class CommandService {
         TerminalExecuteResponse response = new TerminalExecuteResponse();
         response.setSuccess(true);
         String output = result.getOutput();
+        output = (output != null ? output : "") + evidencePresentationService.enrichOutput(session, parsed, result);
         if (result.getKind() == CommandResult.CommandKind.RESOLUTION
                 && stateChanged
                 && !session.serverState.isResolved()
@@ -329,6 +337,18 @@ public class CommandService {
             return "Usage: hypothesis rule-out <id> [--reason …]";
         }
         return hypothesisWorkbenchService.ruleOut(session, id, reason);
+    }
+
+    private static List<String> diffTags(Set<String> before, Set<String> after) {
+        Set<String> prev = before != null ? before : Set.of();
+        Set<String> now = after != null ? after : Set.of();
+        List<String> added = new ArrayList<>();
+        for (String tag : now) {
+            if (!prev.contains(tag)) {
+                added.add(tag);
+            }
+        }
+        return added;
     }
 
     private String scenarioHelpText(int scenarioId) {

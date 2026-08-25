@@ -181,5 +181,12 @@ public class GameStateService {
         public List<String> unnecessaryAssumptions = new ArrayList<>();
         public Long firstInvestigationWallMs;
         public Long firstFixWallMs;
+        /** Phase 11: choice-sensitive evidence. */
+        public String firstLayerExamined;
+        public Set<String> layersExamined = new LinkedHashSet<>();
+        public boolean layerEffectsApplied;
+        public double evidenceNoiseRatio = 0.25;
+        public String lastEvidenceQuality;
+        public boolean lastCommandMisleading;
     }
 }

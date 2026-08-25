@@ -45,6 +45,11 @@
   const debriefPathMetrics = document.getElementById("debrief-path-metrics");
   const debriefAssumptions = document.getElementById("debrief-assumptions");
   const debriefDecisionLog = document.getElementById("debrief-decision-log");
+  const evidencePanel = document.getElementById("evidence-panel");
+  const evidenceSummary = document.getElementById("evidence-summary");
+  const evidenceWrongLayer = document.getElementById("evidence-wrong-layer");
+  const debriefPathComparisonMsg = document.getElementById("debrief-path-comparison-msg");
+  const pathComparisonGrid = document.getElementById("path-comparison-grid");
   const hypothesisPanel = document.getElementById("hypothesis-panel");
   const hypothesisGrid = document.getElementById("hypothesis-grid");
   const hypothesisFocusLabel = document.getElementById("hypothesis-focus-label");
@@ -1033,7 +1038,75 @@
         : "<li class=\"muted\">No Insights queries run</li>";
     }
     renderDebriefDecisionPath(debrief);
+    renderDebriefPathComparison(debrief);
     renderDebriefHypothesis(debrief);
+  }
+
+  function applyEvidence(evidence) {
+    if (!evidencePanel) return;
+    if (!evidence || !evidence.available) {
+      evidencePanel.hidden = true;
+      return;
+    }
+    evidencePanel.hidden = false;
+    const first = evidence.firstLayerExamined || "—";
+    const recommended = evidence.recommendedFirstLayer || "—";
+    const layers = Array.isArray(evidence.layersExamined) ? evidence.layersExamined.join(", ") : "—";
+    const noise = evidence.noiseRatio != null ? Math.round(evidence.noiseRatio * 100) + "%" : "—";
+    if (evidenceSummary) {
+      evidenceSummary.textContent =
+        "First layer: " + first + " · Recommended: " + recommended + " · Examined: " + layers + " · Noise: " + noise;
+    }
+    if (evidenceWrongLayer) {
+      if (evidence.wrongLayerFirst) {
+        evidenceWrongLayer.classList.remove("hidden");
+        evidenceWrongLayer.textContent =
+          "⚠ Started at " + first + " — try " + recommended + " layer first for higher-signal clues.";
+      } else {
+        evidenceWrongLayer.classList.add("hidden");
+        evidenceWrongLayer.textContent = "";
+      }
+    }
+  }
+
+  function renderDebriefPathComparison(debrief) {
+    const pc = debrief && debrief.pathComparison;
+    if (!debriefPathComparisonMsg || !pathComparisonGrid) return;
+    if (!pc || !pc.available) {
+      debriefPathComparisonMsg.textContent = "";
+      pathComparisonGrid.innerHTML = "";
+      return;
+    }
+    debriefPathComparisonMsg.textContent = pc.message || "";
+    const ideal = Array.isArray(pc.idealSteps) ? pc.idealSteps : [];
+    const player = Array.isArray(pc.playerInvestigations) ? pc.playerInvestigations : [];
+    const idealHtml = ideal.length
+      ? ideal
+          .map(function (s) {
+            const mark = s.satisfied ? "✓" : "○";
+            return "<li>" + mark + " " + escapeHtml(s.label || s.id || "") + "</li>";
+          })
+          .join("")
+      : '<li class="muted">No ideal steps</li>';
+    const playerHtml = player.length
+      ? player
+          .map(function (cmd) {
+            return "<li><code>" + escapeHtml(cmd) + "</code></li>";
+          })
+          .join("")
+      : '<li class="muted">No investigations logged</li>';
+    pathComparisonGrid.innerHTML =
+      '<div class="path-col path-col-ideal"><h5>Recommended path</h5><ul>' +
+      idealHtml +
+      '</ul><p class="muted path-layer-note">First layer: ' +
+      escapeHtml(pc.recommendedFirstLayer || "—") +
+      "</p></div>" +
+      '<div class="path-col path-col-player"><h5>Your path</h5><ul>' +
+      playerHtml +
+      '</ul><p class="muted path-layer-note">First layer: ' +
+      escapeHtml(pc.playerFirstLayer || "—") +
+      (pc.wrongLayerFirst ? ' <span class="path-wrong">(wrong layer first)</span>' : "") +
+      "</p></div>";
   }
 
   function applyVerificationState(verification) {
@@ -1129,6 +1202,13 @@
     const cmd = e.command && full ? ' <code class="dec-cmd">' + escapeHtml(e.command) + "</code>" : "";
     const delta = e.deltaMs != null ? ' <span class="muted">' + formatDeltaMs(e.deltaMs) + "</span>" : "";
     const sim = e.atSimMinute != null ? ' <span class="muted">T+' + e.atSimMinute + "m</span>" : "";
+    const mislead = e.misleading ? ' <span class="dec-misleading">misleading</span>' : "";
+    const eq =
+      e.evidenceQuality && full
+        ? ' <span class="dec-eq dec-eq-' + escapeHtml(e.evidenceQuality) + '">' + escapeHtml(e.evidenceQuality) + "</span>"
+        : e.misleading && !full
+          ? ' <span class="dec-misleading">⚠</span>'
+          : "";
     return (
       '<li class="' +
       cls +
@@ -1142,6 +1222,8 @@
       cmd +
       delta +
       sim +
+      mislead +
+      eq +
       "</li>"
     );
   }
@@ -1524,6 +1606,7 @@
     applyVerificationState(data.verification);
     applyRecentChanges(data.recentChanges);
     applyDecisionLog(data.decisionLog);
+    applyEvidence(data.evidence);
     const wb = data.hypothesisWorkbench || (data.reasoning && data.reasoning.hypothesisWorkbench);
     applyHypothesisWorkbench(wb);
     if (data.debrief) {

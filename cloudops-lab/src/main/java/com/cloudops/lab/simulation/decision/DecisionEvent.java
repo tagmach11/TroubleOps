@@ -19,8 +19,14 @@ public class DecisionEvent {
     public List<String> tagsAdded = new ArrayList<>();
     public int scoreDelta;
     public boolean unnecessary;
+    public boolean misleading;
+    public String evidenceQuality;
 
     public Map<String, Object> toMap() {
+        return toMap(false);
+    }
+
+    public Map<String, Object> toMap(boolean revealEvidenceQuality) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("atSimMinute", atSimMinute);
         m.put("wallMs", wallMs);
@@ -38,6 +44,12 @@ public class DecisionEvent {
         }
         if (unnecessary) {
             m.put("unnecessary", true);
+        }
+        if (misleading) {
+            m.put("misleading", true);
+        }
+        if (revealEvidenceQuality && evidenceQuality != null) {
+            m.put("evidenceQuality", evidenceQuality);
         }
         return m;
     }

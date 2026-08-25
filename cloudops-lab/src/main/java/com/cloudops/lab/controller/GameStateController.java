@@ -14,6 +14,8 @@ import com.cloudops.lab.simulation.reasoning.ReasoningAssessmentService;
 import com.cloudops.lab.simulation.timeline.IncidentTimelineService;
 import com.cloudops.lab.simulation.timeline.RecentChangesService;
 import com.cloudops.lab.simulation.decision.DecisionLogService;
+import com.cloudops.lab.simulation.decision.EvidencePresentationService;
+import com.cloudops.lab.simulation.decision.PathComparisonService;
 import com.cloudops.lab.simulation.reasoning.HypothesisWorkbenchService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -49,6 +51,8 @@ public class GameStateController {
     private final RecentChangesService recentChangesService;
     private final DecisionLogService decisionLogService;
     private final HypothesisWorkbenchService hypothesisWorkbenchService;
+    private final EvidencePresentationService evidencePresentationService;
+    private final PathComparisonService pathComparisonService;
 
     public GameStateController(MonitoringService monitoringService,
                                MetricTimeSeriesService metricTimeSeriesService,
@@ -64,7 +68,9 @@ public class GameStateController {
                                ScoreService scoreService,
                                RecentChangesService recentChangesService,
                                DecisionLogService decisionLogService,
-                               HypothesisWorkbenchService hypothesisWorkbenchService) {
+                               HypothesisWorkbenchService hypothesisWorkbenchService,
+                               EvidencePresentationService evidencePresentationService,
+                               PathComparisonService pathComparisonService) {
         this.monitoringService = monitoringService;
         this.metricTimeSeriesService = metricTimeSeriesService;
         this.cloudWatchAlarmService = cloudWatchAlarmService;
@@ -80,6 +86,8 @@ public class GameStateController {
         this.recentChangesService = recentChangesService;
         this.decisionLogService = decisionLogService;
         this.hypothesisWorkbenchService = hypothesisWorkbenchService;
+        this.evidencePresentationService = evidencePresentationService;
+        this.pathComparisonService = pathComparisonService;
     }
 
     @PostMapping("/hint")
@@ -244,6 +252,7 @@ public class GameStateController {
         body.put("hintsUsed", session.hintsUsed);
         body.put("decisionLog", decisionLogService.liveSnapshot(session));
         body.put("hypothesisWorkbench", hypothesisWorkbenchService.buildSnapshot(session));
+        body.put("evidence", evidencePresentationService.buildSnapshot(session));
         body.put("resolved", session.serverState.isResolved());
         if (session.serverState.isResolved()) {
             body.put("debrief", buildDebrief(session, alarmSnap));
@@ -278,6 +287,7 @@ public class GameStateController {
                 : "RCA incomplete — review missed inference steps.");
         debrief.put("decisionLog", decisionLogService.fullSnapshot(session));
         debrief.put("hypothesisSummary", hypothesisWorkbenchService.buildDebriefSummary(session));
+        debrief.put("pathComparison", pathComparisonService.buildComparison(session));
         return debrief;
     }
 }

@@ -1,6 +1,6 @@
 # TroubleOps 실무 유사도 로드맵 (→ 90%)
 
-현재 **전체 실무 유사도 ~92%** (Phase 8 완료, 2026-08 기준).  
+현재 **전체 실무 유사도 ~95%** (Phase 11 완료, 2026-08 기준).  
 이 문서는 **가상 시뮬레이터** 전제를 유지하면서, 온콜 엔지니어가 **실제 CloudWatch·로그·알람 워크플로**를 그대로 연습할 수 있도록 단계별로 올리는 계획입니다.  
 Phase 9–11은 **“정답 맞히기”가 아니라 “증거로 원인 범위를 줄이는 의사결정”** 을 시뮬레이터 핵심으로 끌어올립니다.
 
@@ -548,10 +548,12 @@ Backend 3d, Content 2d, Frontend 2d, Tests 1d
 
 ### 완료 기준
 
-- [ ] engine 1–10에 layer-sensitive evidence (최소 2 outcomes per scenario class)
-- [ ] first-layer choice가 동일 시나리오 replay에서 다른 noise 비율 생성 (deterministic seed)
-- [ ] debrief path comparison UI + `PathComparisonTest`
+- [x] engine 1–10에 layer-sensitive evidence (최소 2 outcomes per scenario class)
+- [x] first-layer choice가 동일 시나리오 replay에서 다른 noise 비율 생성 (deterministic seed)
+- [x] debrief path comparison UI + `Phase11PathComparisonTest`
 - [ ] blind test 3명 중 ≥2가 **layer**를 evidence-only로 식별 (프로토콜: Phase 7 blind test 확장)
+
+**구현 요약 (2026-08-24):** `EvidenceLayerModel`, `EvidencePresentationService`, `PathComparisonService`, Incident evidence panel, debrief path comparison UI, misleading/evidenceQuality in decision log.
 
 ### 예상 공수
 Backend 4d, Content 3d, Frontend 2d, Tests 2d
@@ -672,12 +674,17 @@ flowchart TD
 
 ---
 
-## 다음 액션 (Phase 11 착수)
+## 다음 액션 (Phase 11 완료 후)
 
-1. `EvidenceLayerModel` + `EvidencePresentationService`
-2. 레이어별 signal/noise/misleading evidence pools (engine 1–10 우선)
-3. debrief path comparison UI (your path vs ideal)
-4. `PathComparisonTest`
+1. Phase 7 blind test 프로토콜에 **layer identification** 항목 추가 (human validation)
+2. engine 11–20 layer-sensitive evidence 확장 (선택)
+3. enterprise roadmap (LLM war room 등) 검토
+
+---
+
+## (참고) Phase 11 — 완료 (2026-08-24)
+
+Choice-sensitive evidence, path comparison debrief, `Phase11PathComparisonTest`.
 
 ---
 

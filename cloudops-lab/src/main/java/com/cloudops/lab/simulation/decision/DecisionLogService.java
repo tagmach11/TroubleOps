@@ -50,6 +50,8 @@ public class DecisionLogService {
         event.label = buildLabel(kind, parsed, result);
         event.scoreDelta = scoreDelta;
         event.unnecessary = unnecessary;
+        event.misleading = session.lastCommandMisleading;
+        event.evidenceQuality = session.lastEvidenceQuality;
         event.tagsAdded = diffTags(tagsBefore, session.investigationTags);
         event.deltaMsSincePrevious = deltaSincePrevious(session, event.wallMs);
 
@@ -259,18 +261,20 @@ public class DecisionLogService {
     private static List<Map<String, Object>> tailEvents(GameStateService.SessionState session, int limit) {
         List<DecisionEvent> all = session.decisionEvents != null ? session.decisionEvents : List.of();
         int from = Math.max(0, all.size() - limit);
+        boolean reveal = session.serverState != null && session.serverState.isResolved();
         List<Map<String, Object>> rows = new ArrayList<>();
         for (int i = from; i < all.size(); i++) {
-            rows.add(all.get(i).toMap());
+            rows.add(all.get(i).toMap(reveal));
         }
         return rows;
     }
 
     private static List<Map<String, Object>> allEvents(GameStateService.SessionState session) {
+        boolean reveal = session.serverState != null && session.serverState.isResolved();
         List<Map<String, Object>> rows = new ArrayList<>();
         if (session.decisionEvents != null) {
             for (DecisionEvent e : session.decisionEvents) {
-                rows.add(e.toMap());
+                rows.add(e.toMap(reveal));
             }
         }
         return rows;

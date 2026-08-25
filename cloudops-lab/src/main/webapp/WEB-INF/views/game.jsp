@@ -79,6 +79,11 @@
                         <h3 class="recent-changes-title">Recent changes</h3>
                         <ul class="recent-changes-list" id="recent-changes-list"></ul>
                     </div>
+                    <div class="evidence-panel" id="evidence-panel" hidden>
+                        <h3 class="evidence-title">Evidence layers</h3>
+                        <p class="evidence-summary" id="evidence-summary"></p>
+                        <p class="evidence-wrong-layer hidden" id="evidence-wrong-layer"></p>
+                    </div>
                     <details class="decision-log-panel" id="decision-log-panel" open>
                         <summary class="decision-log-summary">Decision log <span class="muted" id="decision-log-count"></span></summary>
                         <ul class="decision-log-list" id="decision-log-list">
@@ -120,6 +125,9 @@
                         <p class="debrief-path-metrics" id="debrief-path-metrics"></p>
                         <ul class="debrief-assumptions hidden" id="debrief-assumptions"></ul>
                         <ul class="debrief-decision-log" id="debrief-decision-log"></ul>
+                        <h4 class="debrief-subtitle">Path comparison</h4>
+                        <p class="debrief-path-comparison-msg" id="debrief-path-comparison-msg"></p>
+                        <div class="path-comparison-grid" id="path-comparison-grid"></div>
                         <h4 class="debrief-subtitle">Hypothesis review</h4>
                         <p class="debrief-hypothesis-msg" id="debrief-hypothesis-msg"></p>
                         <ul class="debrief-hypothesis-list" id="debrief-hypothesis-list"></ul>

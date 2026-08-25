@@ -39,8 +39,7 @@ Players can run:
 
 ## Fidelity stance (“perfect simulator”)
 
-Phase 0–10: observability·온콜 UX·verify gate·decision log·hypothesis workbench (~94%).  
-Phase 11 (roadmap): **choice-sensitive evidence** → ~95%.
+Phase 0–11: observability·온콜 UX·verify gate·decision log·hypothesis workbench·choice-sensitive evidence (~95%).
 
 Perfect here means:
 
