@@ -93,7 +93,7 @@ class Phase11PathComparisonTest {
         Map<String, Object> comparison = pathComparisonService.buildComparison(session);
         assertEquals(Boolean.TRUE, comparison.get("available"));
         assertFalse((Boolean) comparison.get("wrongLayerFirst"));
-        assertTrue(comparison.get("message").toString().contains("aligns")
-                || ((Boolean) comparison.get("earlyFixAttempt")) == false);
+        assertEquals("EDGE", comparison.get("playerFirstLayer"));
+        assertNotNull(comparison.get("idealSteps"));
     }
 }
